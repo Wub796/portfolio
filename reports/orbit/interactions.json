@@ -11,7 +11,7 @@
     },
     "cursor": {
       "class": "cursor-reticle is-docked is-target is-orbital",
-      "z": 480,
+      "z": 2147483610,
       "panelZ": 410,
       "native": "none",
       "hud": "[LOCK // CLOSE PANEL]"

@@ -89,7 +89,7 @@ html.orb-ready .orb__debris{position:absolute;height:3px;background:var(--muted)
 html.orb-ready .orb__debris:nth-of-type(4){background:var(--accent);opacity:.55}
 html.orb-ready .orb__meteor{position:absolute;top:30%;left:70%;width:70px;height:1px;background:linear-gradient(90deg,transparent,var(--accent));opacity:0;animation:orb-meteor 37s linear infinite}
 html.orb-ready .orb__void{position:fixed;inset:0;z-index:400;background:color-mix(in srgb,var(--bg) 50%,transparent);animation:orb-veil-in .3s var(--ease) both}
-html.orb-ready .orb__panel{position:fixed;z-index:410;left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,92vw);max-height:82vh;max-height:82dvh;display:flex;flex-direction:column;opacity:1;background:var(--bg);color:var(--text);border:1px solid var(--text);box-shadow:9px 11px 0 color-mix(in srgb,var(--text) 22%,transparent);clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
+html.orb-ready .orb__panel{position:fixed;z-index:410;left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,92vw);max-height:82dvh;display:flex;flex-direction:column;opacity:1;background:var(--bg);color:var(--text);border:1px solid var(--text);box-shadow:9px 11px 0 color-mix(in srgb,var(--text) 22%,transparent);clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
 html.orb-ready .orb__panel[data-state="open"]{animation:orb-unfurl .3s var(--ease) both}
 html.orb-ready .orb__panel[data-state="closing"]{animation:orb-fold .21s var(--ease) both}
 html.orb-ready .orb__panel[hidden],html.orb-ready .orb__void[hidden]{display:none}
@@ -102,7 +102,7 @@ html.orb-ready .orb__count{font:10px var(--f-mono);letter-spacing:.12em;color:va
 html.orb-ready .orb__title{font:500 clamp(17px,2.3vw,25px)/1.2 var(--f-display);margin:5px 0 0;letter-spacing:-.02em}
 html.orb-ready .orb__close,html.orb-ready .orb__prev,html.orb-ready .orb__next{font:11px var(--f-mono);color:var(--text);background:none;border:1px solid var(--line-strong);padding:12px;cursor:pointer;min-height:44px}
 html.orb-ready .orb__close{flex:none;font-size:18px;width:44px;height:44px;padding:0}
-@media(pointer:fine){html.orb-ready body.has-cursor :is(.orb__body,.orb__handle,.orb__panel,.orb__panel *,.orb__void):not(input,textarea,select,[contenteditable]){cursor:none!important}html.orb-ready :is(.cursor--dot,.cursor-reticle,.cursor-hud){z-index:480}html.orb-ready .cursor-reticle.is-orbital .cursor-reticle__ring{border-color:var(--accent);animation-duration:9s}html.orb-ready .cursor--dot.is-orbital{box-shadow:0 0 0 3px var(--bg),0 0 0 4px var(--accent)}/* Scale the reticle's own parts, never the reticle root: a `scale` property on
+@media(pointer:fine){html.orb-ready body.has-cursor :is(.orb__body,.orb__handle,.orb__panel,.orb__panel *,.orb__void):not(input,textarea,select,[contenteditable]){cursor:none!important}html.orb-ready .cursor-reticle.is-orbital .cursor-reticle__ring{border-color:var(--accent);animation-duration:9s}html.orb-ready .cursor--dot.is-orbital{box-shadow:0 0 0 3px var(--bg),0 0 0 4px var(--accent)}/* Scale the reticle's own parts, never the reticle root: a `scale` property on
    the root would multiply its inline translate3d and draw the crosshair at a
    fraction of the true pointer coordinates. */
 html.orb-ready .cursor-reticle.is-docked :is(.cursor-reticle__ring,.cursor-reticle__cross,.cursor-reticle__brackets){scale:.78}}

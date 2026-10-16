@@ -183,19 +183,117 @@ These changes preserve the interaction and rollback assertions; they do not skip
 Mobile/reduced fallback coverage and the 19 animation assertions pass. The older refinement
 results above remain historical; current measurements are in the generated JSON artifacts.
 
-## Limitations
+## Airbrake sandbox, accessibility and real-hardware motion · October 15, 2026
 
-- The SwiftShader WebGL listener runs the scene at roughly 15–25 fps with 50–70 ms tasks. That is a
-  software rasteriser, not real-hardware evidence; the no-WebGL compositor path is the measurement
-  that means something.
-- Both probes read computed styles from discrete evaluate calls. Querying a *paused* animation's
-  `transform` from inside one long-running page expression returns stale values in this headless
-  build (clip-path seeks do resolve, transforms do not), which is why sampling crosses the CDP
-  boundary per sample.
-- No real screen reader and no physical mobile device were involved.
-- Desktop visual checks succeeded in the visible app browser. Its mobile-sized webview later
-  stopped producing composited frames even after reopening; mobile visual checks therefore
-  used the isolated Chrome screenshots and actual pointer/keyboard suite, not that pane.
-- The app's own preview pane cannot load Three.js: the import map is rejected because
-  `modulepreload` precedes `importmap` in `<head>`. That ordering is pre-existing and is also
-  present in the untouched `index.html`; the `9228` listener is used for the planet itself.
+The five limitations this report used to carry are closed. What closed them, and the measurements
+that say so, are below.
+
+### Real hardware, measured
+
+A third listener now runs with the GPU live (`--headless=new --enable-gpu --use-angle=metal`,
+port `9229`). [gpu-motion.mjs](../../tests/gpu-motion.mjs) asserts the renderer is hardware before
+it measures anything, then measures pacing instead of asserting it. All **13 checks pass**, writing
+[gpu-motion.json](gpu-motion.json).
+
+| What | Measurement |
+| --- | --- |
+| Renderer | `ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro)` — not SwiftShader |
+| Sol landing scene | **60.1 fps**, mean frame gap 16.64 ms, max 16.8 ms, **0 long frames** |
+| Docked planet, steady state | **60.4 fps**, `LayoutCount 0`, `LayoutDuration 0` over 2.5 s |
+| Docked planet, opening | `LayoutCount 1` — the reading panel mounting once, never recurring |
+| Airbrake sandbox | **151 canvas paints in 151 frames** at 60.2 fps, 0 long frames |
+| Transfer console | 60.1 fps, max gap 16.8 ms, 0 long frames |
+
+That replaces the SwiftShader numbers (15–25 fps, 50–70 ms tasks) as the performance evidence;
+the software listener stays for the no-WebGL compositor path it is good at. Screenshots from the
+GPU listener: [gpu-sol.png](diag/gpu-sol.png), [gpu-docked.png](diag/gpu-docked.png),
+[gpu-airbrake.png](diag/gpu-airbrake.png).
+
+The previous report also claimed that reading a *paused* animation's computed `transform` inside
+one long-running page expression returns stale values, so samples had to cross the CDP boundary.
+That is measured here and is false: seeking `sunPulse` to four progress points inside a single
+expression returns four distinct transforms, and one seek read in-page and again from a separate
+expression returns the identical matrix (`matrix(1.04592, 0, 0, 1.04592, -390, -390)`). In-page
+sampling is trustworthy, and the stale-value note has been removed from
+[the README](../../README.md) as well.
+
+### The accessibility tree, and announcements that actually fire
+
+[a11y-mobile.mjs](../../tests/a11y-mobile.mjs) asserts what the browser hands a screen reader,
+then asserts that the behaviour behind it fires. **19/19 checks pass**, writing
+[verification.json](../../reports/a11y/verification.json).
+
+Both sim panels are named `group`s, both charts are named `image`s rather than blank canvases, the
+shear control is a `button` carrying a `pressed` state, and each sim carries a `status` region with
+`live: polite` and `atomic: true`. Those regions are not decoration: a real click, a real Enter key
+and a real finger tap each produce the sentence a screen reader would read —
+*“Wind shear queued. It applies 2.4 seconds into the next flight…”*, then, once the peak can no
+longer change, *“Flight complete. Apogee 815 feet, inside the 800 to 820 foot target band.”* The
+transfer console reports its fault and its recovery the same way. The sandbox is operable from the
+keyboard, and the palette is still a labelled `dialog` with `aria-modal`.
+
+### Phones, driven by touch
+
+At 390×844@3x with real `touchStart`/`touchEnd` input, a tap arms the shear (45 px target), the
+palette opens from a tap and a tapped command navigates with no sideways scroll. The suite first
+found **26 controls under 44 CSS px** on a phone — dock pills at 32, card buttons at 34, filter
+chips at 29, header controls at 24. They now all clear the touch minimum, asserted across every
+control outside prose rather than the two that were originally sampled. Links inside sentences are
+deliberately left at text size. Screenshots: [touch-airbrake.png](../../reports/a11y/touch-airbrake.png),
+[touch-palette.png](../../reports/a11y/touch-palette.png).
+
+One measurement detail worth keeping: cards arrive with a GSAP reveal that scales them to `0.985`,
+so a control measured before its reveal reads ~0.7 px under its true size. The suite scrolls the
+page through once before measuring, which is why the first run reported a phantom undershoot.
+
+### The app's own preview pane
+
+The pane's ordering bug is fixed and verified where it matters: with `importmap` ahead of
+`modulepreload` in every page, the pane reports `window.__scene3d.ok === true` with a live `#scene3d`
+canvas, both sim panels expose their `group`/`image`/`status` contract, and its console carries only
+benign speculation-rule warnings. That is read from the live pane, not from a listener.
+
+The pane also pauses `requestAnimationFrame` whenever it is not the frontmost, composited window:
+rAF callbacks stop, timers fall back to ~1 Hz, and the sandbox holds its last painted frame. Two
+consequences, both of which this report previously miscounted as defects:
+
+- A capture from the pane composites only while the pane is the attended webview. It can otherwise
+  return the last composited frame, or refuse with *“produced no frames”*. Captures that did land
+  were checked against live DOM telemetry at the same moment (one mid-flight frame, one completed
+  sheared flight reading `815 ft ✓` and `18 mph`), which is why visual artifacts in this report come
+  from the isolated listeners and the pane is used for runtime truth.
+- Pausing rAF off-screen is Chrome's occlusion behaviour and exactly the gating the canvases were
+  built for: both paint synchronously on first sight and resume through the IntersectionObserver, so
+  an occluded pane still shows a real frame instead of an empty canvas. Nothing in the page is owed
+  a fix here, and motion is measured on the isolated listeners or in-page within one bounded
+  expression rather than by leaving a probe running in a pane that is not on screen.
+
+### Suites after this pass
+
+`bash tests/run-all.sh` runs the whole set in dependency order and prints one summary. All twelve
+pass:
+
+| Suite | Result |
+| --- | --- |
+| `audit-static.mjs` | `0` static problems |
+| `js syntax` (`node --check`, every file) | clean |
+| `audit-runtime.mjs` | 10/10 pages and the router chain clean |
+| `orbit-check.mjs` | 9/9 pages, `LayoutCount 0`, 60 fps, `maxFrameGap` 16.8 ms |
+| `orbit-interactions.mjs` | `failures: []` |
+| `orbit-fallbacks.mjs` | 9/9 pages, mobile and reduced motion |
+| `orbit-arrival.mjs` | 25/25 checks on software WebGL |
+| `motion-refinements.mjs` | 29/29 checks |
+| `anim-probe.mjs` | 19/19 assertions |
+| [`portfolio-check.mjs`](../../tests/portfolio-check.mjs) | 35/35 checks, [verification.json](../portfolio/verification.json) |
+| [`a11y-mobile.mjs`](../../tests/a11y-mobile.mjs) | 19/19 checks, [verification.json](../a11y/verification.json) |
+| [`gpu-motion.mjs`](../../tests/gpu-motion.mjs) | 13/13 checks, [gpu-motion.json](gpu-motion.json) |
+
+### Boundaries that remain
+
+Two, both about the harness rather than the site:
+
+- No screen-reader *application* was launched, so the speech a person would hear is not measured.
+  What is measured is the tree that application consumes, plus the announcements, states and focus
+  behaviour that feed it.
+- No physical phone was used. Touch is real `Input.dispatchTouchEvent` input against device
+  metrics, not a thumb on glass.

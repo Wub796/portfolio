@@ -37,6 +37,46 @@ All content (studies, college plan, application process, extracurriculars, daily
 | 08 | `training.html` | day-by-day workouts, height unlock |
 | 09 | `deadlines.html` | 89 programs, competitions, internships, exchanges, and global opportunities with live countdowns, an applied checklist, and the floating orbit dock (dark planet) |
 
+## Flagship work showcase
+
+`index.html` carries a six-system showcase (`#work`) above the orbital map: each card is one shipped
+system, the domain chips filter by `data-work-cat` (`GNC & astrodynamics`, `avionics & rocketry`,
+`AI & platforms`), and the cards keep the tilt/spotlight treatment. Two pages of chrome ride along
+on every page: **Mission Control** (⌘K or Ctrl+K) searches and jumps to any world or flagship
+project, and the **Executive Dossier** is a two-page printable CV.
+
+Two of the cards run live simulations rather than showing screenshots of one. Both are gated to
+paint only while their canvas is on screen in a visible tab, and both paint synchronously on first
+sight so a throttled or occluded tab still shows a real frame.
+
+- **Ares 1 transfer console** (`#trajCanvas`). A low-thrust Earth→Mars spiral with the active policy
+  on the readout. `Inject Thruster Fault` degrades thrust to 62%, raises the Δv requirement, and
+  switches the policy line to the Isolation Forest detection and the PPO re-optimisation; clearing it
+  restores the nominal transfer.
+- **SYS-03 airbrake ascent sandbox** (`#airbrakeCanvas`). The flight model integrates drag, gravity,
+  a shear that reduces effective drag, and a slew-limited servo at a fixed `1/240 s` step replayed at
+  `2.5×`, so the apogee does not drift with the frame rate. The control law compares the apogee it
+  predicts under the *current* brake setting against the target and nudges the brake toward the
+  800–820 ft band, which is why a calm flight trims to ~815 ft and a gust-injected flight lands in the
+  same band. A shear requested outside the window where the brake can still move the peak is **queued
+  for the next flight** rather than pretending a late gust counts, and the button's three states
+  (nothing queued / queued / flying now) are all honest about which one you are in. Under
+  `prefers-reduced-motion` the whole flight is integrated at once and held still — the portrait still
+  reports a real apogee and still answers the gust control. Constants live in the `AIRBRAKE` object in
+  [js/main.js](js/main.js), whose comments record the tuning constraint (explicit Euler is step-size
+  sensitive: a coarser step trims about 14 ft low). The numbers are pinned by tests, not by eye.
+
+### Accessibility and touch
+
+The charts are announced rather than left as blank canvases: both sim panels are named `group`s,
+both canvases are named `image`s, the controls are real buttons with pressed states, and each sim
+carries a polite, atomic live region that reports what happened in words — the shear being queued,
+injected or cleared, and the completed flight with its apogee and band verdict. Apogee is announced
+once the peak can no longer change, and only once per flight, so the region never chatters. Every
+sim control is keyboard operable. On phones every control a thumb is meant to hit clears 44 CSS px
+(links inside sentences deliberately do not), and the showcase stacks to one column with no
+sideways scroll.
+
 ## Orbital Dock
 
 The nine planet pages load [css/orbit.css](css/orbit.css) and the dependency-free classic script [js/orbit.js](js/orbit.js). Sol's HTML is unchanged. The actual existing router swaps `main` client-side; additive `bw:page-leave` / `bw:page-ready` events in [js/main.js](js/main.js) destroy/reinitialize the rig, including arrivals from Sol. Real links and the existing cross-document CSS fallback remain intact.
@@ -81,7 +121,7 @@ The panel's in/out choreography lives in [css/orbit.css](css/orbit.css) as keyfr
 
 ### Verification
 
-Run `node tests/orbit-check.mjs` with an isolated Chrome debugging listener on port 9227 and the static server on 8000. It uses Node built-ins only (no install, no build), real browser pointer/keyboard events, and writes screenshots plus measured browser metrics to `reports/orbit/`. See [the verification report](reports/orbit/REPORT.md) for results and limitations; a successful syntax check is not a substitute for that interaction pass.
+Run `node tests/orbit-check.mjs` with an isolated Chrome debugging listener on port 9227 and the static server on 8000. It uses Node built-ins only (no install, no build), real browser pointer/keyboard events, and writes screenshots plus measured browser metrics to `reports/orbit/`. See [the verification report](reports/orbit/REPORT.md) for results, the real-hardware measurements and the two harness boundaries; a successful syntax check is not a substitute for that interaction pass.
 
 `node tests/anim-probe.mjs [page]` measures the motion itself instead of reading the CSS by eye: which part animations actually apply, whether anything in steady flight animates a non-composited property, that the real close interpolates its clip-path mid-flight (rather than landing on the end value), that the scrim comes down with it, and that the bottom sheet travels the right way at both 600px and 390px. `node tests/fold-shot.mjs` freezes those same two transitions and writes the frames to `reports/orbit/diag/`.
 
@@ -89,7 +129,13 @@ Run `node tests/orbit-check.mjs` with an isolated Chrome debugging listener on p
 
 `node tests/motion-refinements.mjs` covers interruption, rapid switching, focus retention, SVG bounds, reading-position restoration, real pointer sheet gestures, live reduced-motion changes, teardown, and compositor-only idle motion. It writes [motion-refinements.json](reports/orbit/motion-refinements.json) and captures desktop / mid-drag screenshots. Both this suite and `anim-probe` exit nonzero on failed assertions.
 
-Note that both probes read computed styles from discrete evaluate calls: querying a paused animation's `transform` from inside one long-running page expression returns stale values in headless Chrome, so sampling has to cross the CDP boundary.
+`node tests/portfolio-check.mjs` drives the flagship showcase end to end with real pointer and keyboard input — command palette, dossier, domain filters, the Ares 1 transfer console and the SYS-03 airbrake sandbox — including the flight-model assertions: a calm flight and a gust-injected flight must both peak inside the 800–820 ft band, a shear requested past the trim window must queue rather than be dropped, and both canvases must stop painting once they are scrolled away.
+
+`node tests/a11y-mobile.mjs` asserts the accessibility tree the browser hands a screen reader (named groups, named images, button names and pressed states, polite atomic live regions), then asserts that every announcement actually fires on a real click, a real Enter key and a real finger tap. It also checks the phone layout is driven by real touch events at 390×844@3x and that every control outside prose clears 44 CSS px.
+
+`node tests/gpu-motion.mjs` runs on a Chrome with the GPU live (`--enable-gpu --use-angle=metal`, port 9229) and asserts the renderer is hardware before it measures anything — frame pacing, `LayoutCount`/`LayoutDuration` while docked, canvas paint rate per displayed frame, and whether a paused animation seeks to distinct computed transforms inside a single page expression. It writes [gpu-motion.json](reports/orbit/gpu-motion.json).
+
+`bash tests/run-all.sh` runs every suite above in dependency order and prints one summary.
 
 ## Run
 

@@ -29,6 +29,7 @@
   --f-mono:'Supply-Mono','Circular',ui-monospace,monospace;
   --gutter:clamp(1.1rem,4vw,3.5rem);
   --ease:cubic-bezier(.16,1,.3,1);
+  --ease-spring:cubic-bezier(.22,1.18,.36,1);
 
   --c-deep:#ed6a5a;
   --c-study:#9bc1bc;
@@ -87,8 +88,13 @@ body{
   overflow-x:hidden;
   -webkit-font-smoothing:antialiased;
 }
+/* With the custom cursor active, the native one is hidden everywhere — on
+   every element, including ones injected later (modals, docks, palette rows)
+   that declare their own `cursor:pointer`. Text fields keep the I-beam so the
+   caret target stays legible. */
 @media (pointer:fine){
-  body.has-cursor, body.has-cursor a, body.has-cursor button{cursor:none}
+  body.has-cursor,
+  body.has-cursor *:not(input:not([type=button],[type=submit],[type=reset],[type=checkbox],[type=radio],[type=range],[type=color]),textarea,select,[contenteditable]:not([contenteditable=false])){cursor:none!important}
 }
 ::selection{background:var(--accent);color:var(--on-accent)}
 img{max-width:100%;display:block}
@@ -200,27 +206,48 @@ main#top.is-arriving{opacity:0;transform:translateY(24px);transition:none}
    EXPERIMENTAL ASTRO-NAV RETICLE, GYRO GIMBAL & TELEMETRY HUD
    ============================================================ */
 
-/* Primary precision pointer dot */
-.cursor{display:none}
+/* Stacking: the cursor is the top-most thing on the page, always. Overlays
+   added after it shipped (⌘K palette and dossier at 500, the orbit dock at
+   400–410) used to bury it — the native cursor was already hidden, so the
+   pointer simply vanished inside them. These sit just under the int32 ceiling
+   so no future overlay can out-rank them by accident. Order inside the group:
+   wake canvas < reticle < HUD < dot. */
+:root{
+  --z-cursor-wake:2147483600;
+  --z-cursor-reticle:2147483610;
+  --z-cursor-hud:2147483620;
+  --z-cursor-dot:2147483630;
+  --cursor-ease:cubic-bezier(.16,1,.3,1);
+}
+
+/* The layers only exist visually while JS owns the pointer (fine pointer,
+   motion allowed). No JS, touch, or reduced motion → native cursor only. */
+body:not(.has-cursor) :is(.cursor,.cursor--dot,.cursor-reticle,.cursor-hud){display:none}
+
+/* Primary precision pointer dot — tracks the real pointer 1:1 */
 .cursor--dot{
   position:fixed;top:0;left:0;width:6px;height:6px;pointer-events:none;
-  border-radius:50%;background:var(--accent);z-index:350;
-  transform:translate3d(0,0,0) translate(-50%,-50%);will-change:transform;
+  border-radius:50%;background:var(--accent);z-index:var(--z-cursor-dot);
+  transform:translate3d(-100px,-100px,0) translate(-50%,-50%);will-change:transform;
   box-shadow:0 0 0 1.5px var(--bg), 0 0 10px var(--accent);
-  transition:width .24s cubic-bezier(0.16,1,0.3,1),height .24s cubic-bezier(0.16,1,0.3,1),background .2s,box-shadow .2s;
+  transition:width .24s var(--cursor-ease),height .24s var(--cursor-ease),background-color .2s,box-shadow .2s,opacity .2s;
 }
 .cursor--dot.is-target{
   width:4px;height:4px;background:#fff;
   box-shadow:0 0 0 2px var(--accent),0 0 14px var(--accent);
 }
+/* over a text field the native I-beam takes over */
+.cursor--dot.is-text{width:0;height:0;box-shadow:none}
 
-/* The Gyroscopic Orbital Reticle */
+/* The Gyroscopic Orbital Reticle. Its root transform is written every frame
+   by JS (position, attitude, stretch, press), so state changes below only
+   touch size, opacity and the children — never the root transform. */
 .cursor-reticle{
-  position:fixed;top:0;left:0;pointer-events:none;z-index:340;
+  position:fixed;top:0;left:0;pointer-events:none;z-index:var(--z-cursor-reticle);
   width:44px;height:44px;border-radius:50%;
-  transform:translate3d(0,0,0) translate(-50%,-50%);will-change:transform;
+  transform:translate3d(-100px,-100px,0) translate(-50%,-50%);will-change:transform;
   display:flex;align-items:center;justify-content:center;
-  transition:width .36s cubic-bezier(0.16,1,0.3,1),height .36s cubic-bezier(0.16,1,0.3,1),opacity .3s;
+  transition:width .42s var(--cursor-ease),height .42s var(--cursor-ease),opacity .3s;
 }
 
 /* Reticle outer dashed attitude ring */
@@ -228,18 +255,19 @@ main#top.is-arriving{opacity:0;transform:translateY(24px);transition:none}
   position:absolute;inset:0;border-radius:50%;
   border:1.2px dashed color-mix(in srgb,var(--accent) 70%,transparent);
   animation:reticleSpin 20s linear infinite;
-  transition:border-color .3s,box-shadow .3s,transform .3s cubic-bezier(0.16,1,0.3,1);
+  transition:border-color .3s,box-shadow .3s,opacity .3s;
 }
 @keyframes reticleSpin{to{transform:rotate(360deg)}}
 
 /* 4-Axis Crosshair tick marks */
 .cursor-reticle__cross{
   position:absolute;inset:0;pointer-events:none;
+  transition:opacity .25s;
 }
 .cursor-reticle__cross::before,
 .cursor-reticle__cross::after{
   content:'';position:absolute;background:var(--accent);opacity:.65;
-  transition:transform .28s cubic-bezier(0.16,1,0.3,1),opacity .28s;
+  transition:transform .32s var(--cursor-ease),opacity .28s;
 }
 .cursor-reticle__cross::before{
   top:50%;left:-3px;right:-3px;height:1px;transform:translateY(-50%);
@@ -248,10 +276,11 @@ main#top.is-arriving{opacity:0;transform:translateY(24px);transition:none}
   left:50%;top:-3px;bottom:-3px;width:1px;transform:translateX(-50%);
 }
 
-/* Target Corner Brackets [  ] */
+/* Target Corner Brackets [  ] — they snap in from slightly wide, like a lock */
 .cursor-reticle__brackets{
   position:absolute;inset:-5px;pointer-events:none;opacity:0;
-  transition:opacity .28s cubic-bezier(0.16,1,0.3,1),inset .28s cubic-bezier(0.16,1,0.3,1);
+  transform:scale(1.25) rotate(-12deg);
+  transition:opacity .22s var(--cursor-ease),transform .42s var(--cursor-ease);
 }
 .cursor-reticle__brackets::before,
 .cursor-reticle__brackets::after{
@@ -267,24 +296,28 @@ main#top.is-arriving{opacity:0;transform:translateY(24px);transition:none}
 .cursor-reticle.is-target .cursor-reticle__ring{
   border-style:solid;border-width:1.5px;border-color:var(--accent);
   box-shadow:0 0 22px color-mix(in srgb,var(--accent) 45%,transparent);
-  animation-duration:6s;
 }
 .cursor-reticle.is-target .cursor-reticle__cross::before{transform:translateY(-50%) scaleX(1.35);opacity:.9}
 .cursor-reticle.is-target .cursor-reticle__cross::after{transform:translateX(-50%) scaleY(1.35);opacity:.9}
-.cursor-reticle.is-target .cursor-reticle__brackets{opacity:1;inset:-7px}
-.cursor-reticle.is-down{transform:translate3d(0,0,0) translate(-50%,-50%) scale(.84)}
+.cursor-reticle.is-target .cursor-reticle__brackets{opacity:1;transform:scale(1.05) rotate(0deg)}
+/* text field: the reticle collapses to a faint ring so the I-beam reads */
+.cursor-reticle.is-text{width:26px;height:26px}
+.cursor-reticle.is-text .cursor-reticle__ring{opacity:.35}
+.cursor-reticle.is-text .cursor-reticle__cross{opacity:0}
 
-/* Live Telemetry HUD Badge */
+/* Live Telemetry HUD Badge. Position is a JS-damped transform; the lock
+   nudge uses the independent `translate` property so the two never fight
+   (a CSS transition on `transform` here used to re-ease every frame). */
 .cursor-hud{
-  position:fixed;top:0;left:0;pointer-events:none;z-index:345;
-  transform:translate3d(26px,20px,0);will-change:transform;
+  position:fixed;top:0;left:0;pointer-events:none;z-index:var(--z-cursor-hud);
+  transform:translate3d(-300px,-300px,0);will-change:transform;translate:0 0;
   font-family:var(--f-mono);font-size:.56rem;letter-spacing:.12em;text-transform:uppercase;
   color:var(--text);background:rgba(255,255,255,.84);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
   padding:.22rem .58rem;border-radius:5px;border:1px solid var(--line-strong);
   box-shadow:0 4px 16px rgba(0,0,0,.08);
   white-space:nowrap;
   display:flex;align-items:center;gap:.35rem;
-  opacity:.88;transition:opacity .25s,transform .3s cubic-bezier(0.16,1,0.3,1),background .25s,border-color .25s,color .25s;
+  opacity:.88;transition:opacity .25s,translate .38s var(--cursor-ease),background-color .25s,border-color .25s,color .25s;
 }
 .cursor-hud b{color:var(--accent);font-weight:700}
 .cursor-hud::before{
@@ -294,13 +327,14 @@ main#top.is-arriving{opacity:0;transform:translateY(24px);transition:none}
 @keyframes hudBlink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.25;transform:scale(.65)}}
 .cursor-hud.is-target{
   background:var(--text);color:var(--on-accent);border-color:var(--accent);
-  transform:translate3d(34px,24px,0);opacity:1;
+  translate:10px 6px;opacity:1;
 }
 .cursor-hud.is-target b{color:var(--lime)}
+.cursor-hud.is-text{opacity:0}
 
 /* Full-viewport Comet / Constellation Canvas */
 #comet{
-  position:fixed;inset:0;width:100%;height:100%;z-index:330;pointer-events:none;display:block;
+  position:fixed;inset:0;width:100%;height:100%;z-index:var(--z-cursor-wake);pointer-events:none;display:block;
 }
 
 @media (hover:none),(pointer:coarse){
@@ -439,7 +473,10 @@ main#top.is-arriving{opacity:0;transform:translateY(24px);transition:none}
 
 /* ---------- marquee — tilted brown band (GSAP-Awwwards signature) ---------- */
 .marquee{
-  position:relative;width:104vw;margin-left:-2vw;z-index:2;
+  /* Left-bleed only. At 104vw with a -2vw offset the strip also hung 2vw past
+     the right edge, which widened the document and let phones scroll sideways;
+     the right edge now lands exactly on the viewport. */
+  position:relative;width:102vw;margin-left:-2vw;z-index:2;
   border:3px solid var(--bg);background:var(--accent);
   transform:rotate(-2.2deg);box-shadow:10px 10px 0 rgba(82,49,34,.28);
   overflow:hidden;padding:.9rem 0;
@@ -1548,7 +1585,7 @@ body[data-planet="deadlines"] .foot{border-color:rgba(242,231,213,.5)}
 }
 
 /* ---- 3D tilt perspective (React Bits TiltedCard) ---- */
-.sys__dock-btn, .uni, .kpi, .dl-card {
+.sys__dock-btn, .uni, .kpi, .dl-card, .pcard {
   perspective: 800px;
   transform-style: preserve-3d;
 }
@@ -1567,7 +1604,7 @@ body[data-planet="deadlines"] .foot{border-color:rgba(242,231,213,.5)}
   bottom: 0;
   background: radial-gradient(
     280px circle at var(--spot-x, 50%) var(--spot-y, 50%),
-    rgba(227, 164, 88, 0.12) 0%,
+    color-mix(in srgb, var(--accent) 16%, transparent) 0%,
     transparent 100%
   );
   pointer-events: none;
@@ -1614,6 +1651,798 @@ body[data-planet="deadlines"] .has-spotlight::before {
 .cta,
 .fn__prev, .fn__next {
   transition-duration: 180ms;
+}
+
+/* ============================================================
+   PORTFOLIO SHOWCASE, COMMAND PALETTE & EXECUTIVE DOSSIER
+   ============================================================ */
+
+/* ---- Hero quick action bar ---- */
+.hero__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.25rem;
+}
+.hero__quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+.hero__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.95rem;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1.5px solid var(--text);
+  border-radius: 999px;
+  font-family: var(--f-mono);
+  font-size: 0.64rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text);
+  box-shadow: 3px 3px 0 var(--text);
+  cursor: pointer;
+  transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease), background 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+.hero__pill:hover {
+  background: var(--panel);
+  border-color: var(--accent);
+  color: var(--text);
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0 var(--text);
+}
+.hero__pill-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+}
+.hero__pill-ico {
+  font-family: var(--f-mono);
+  font-weight: 700;
+  color: var(--accent);
+}
+
+/* ---- Nav quick controls (Dossier + ⌘K trigger) ---- */
+.nav__tools {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: 0.4rem;
+}
+.nav__cmd-btn,
+.nav__cv-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.34rem 0.72rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.48);
+  color: var(--text);
+  font-family: var(--f-mono);
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.22s var(--ease), border-color 0.22s var(--ease), color 0.22s var(--ease), transform 0.18s var(--ease);
+}
+.nav__cmd-btn:hover,
+.nav__cv-btn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  transform: translateY(-1px);
+}
+.nav__cmd-btn kbd {
+  font-family: var(--f-mono);
+  font-size: 0.54rem;
+  opacity: 0.78;
+}
+.nav.is-solid .nav__cmd-btn,
+.nav.is-solid .nav__cv-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+.nav.is-solid .nav__cmd-btn:hover,
+.nav.is-solid .nav__cv-btn:hover {
+  background: var(--lime);
+  border-color: var(--lime);
+  color: var(--dark);
+}
+body[data-planet="deadlines"] .nav:not(.is-solid) .nav__cmd-btn,
+body[data-planet="deadlines"] .nav:not(.is-solid) .nav__cv-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: var(--text);
+}
+@media (max-width: 1080px) {
+  .nav__cv-btn span { display: none; }
+}
+@media (max-width: 760px) {
+  .nav__tools { margin-left: auto; margin-right: 0.5rem; }
+  .nav__cmd-btn span { display: none; }
+}
+
+/* ---- Flagship Work Showcase ---- */
+.work-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-bottom: 1.8rem;
+}
+.work-chip {
+  padding: 0.48rem 1.05rem;
+  border: 1.5px solid var(--text);
+  border-radius: 999px;
+  background: var(--panel2);
+  color: var(--muted);
+  font-family: var(--f-mono);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.22s var(--ease), color 0.22s var(--ease), transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+.work-chip:hover {
+  color: var(--text);
+  transform: translateY(-1px);
+  box-shadow: 3px 3px 0 var(--text);
+}
+.work-chip.is-on {
+  background: var(--text);
+  color: var(--bg);
+  box-shadow: 3px 3px 0 var(--accent);
+}
+
+.work-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.4rem;
+}
+.pcard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+  background: var(--panel);
+  border: 2px solid var(--text);
+  border-radius: 1.25rem;
+  padding: clamp(1.35rem, 2.5vw, 1.9rem);
+  box-shadow: 6px 6px 0 var(--text);
+  transition: transform 0.28s var(--ease), box-shadow 0.28s var(--ease), opacity 0.3s var(--ease);
+}
+.pcard:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 9px 9px 0 var(--text);
+}
+.pcard.is-hidden {
+  display: none;
+}
+.pcard--featured {
+  grid-column: 1 / -1;
+  background: linear-gradient(135deg, #ffffff 0%, #fcf7ef 100%);
+  border-width: 2.5px;
+  box-shadow: 8px 8px 0 var(--text);
+}
+.pcard__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--line);
+}
+.pcard__id {
+  font-family: var(--f-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--accent);
+  text-transform: uppercase;
+}
+.pcard__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--f-mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 0.22rem 0.62rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  color: var(--muted);
+  background: var(--bg);
+}
+.pcard__status--live {
+  background: var(--text);
+  color: var(--lime);
+  border-color: var(--text);
+}
+.pcard__status--live i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 8px #4ade80;
+  animation: hudBlink 1.5s ease-in-out infinite;
+}
+.pcard__main {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 1.8rem;
+  align-items: center;
+}
+.pcard__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.pcard__title {
+  font-family: var(--f-display);
+  font-size: clamp(1.35rem, 2.4vw, 1.95rem);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  margin: 0;
+  text-transform: uppercase;
+  color: var(--text);
+}
+.pcard--featured .pcard__title {
+  font-size: clamp(1.6rem, 3vw, 2.35rem);
+}
+.pcard__desc {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.58;
+}
+.pcard__metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+.pcard__metric {
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  border-radius: 0.75rem;
+  padding: 0.65rem 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.pcard__metric b {
+  font-family: var(--f-mono);
+  font-size: 1rem;
+  color: var(--text);
+}
+.pcard__metric span {
+  font-family: var(--f-mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.pcard__stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.pcard__stack span {
+  font-family: var(--f-mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.24rem 0.58rem;
+  border-radius: 6px;
+  background: var(--bg2);
+  color: var(--text);
+  border: 1px solid var(--line);
+}
+.pcard__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: auto;
+  padding-top: 0.4rem;
+}
+.pcard__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.55rem 1rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--text);
+  background: var(--panel);
+  color: var(--text);
+  font-family: var(--f-mono);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.2s var(--ease), color 0.2s var(--ease), transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+.pcard__btn:hover {
+  background: var(--bg2);
+  color: var(--text);
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--text);
+}
+.pcard__btn--primary {
+  background: var(--text);
+  color: var(--lime);
+}
+.pcard__btn--primary:hover {
+  background: var(--accent);
+  border-color: var(--text);
+  color: var(--on-accent);
+}
+
+/* ---- Interactive Earth->Mars Trajectory Telemetry Widget ---- */
+.pcard__sim {
+  background: #171618;
+  color: #f2e7d5;
+  border: 2px solid var(--text);
+  border-radius: 1rem;
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 4px 4px 0 var(--accent);
+}
+.pcard__sim-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-family: var(--f-mono);
+  font-size: 0.55rem;
+  letter-spacing: 0.14em;
+  color: rgba(242, 231, 213, 0.68);
+}
+.pcard__sim-btn {
+  padding: 0.26rem 0.62rem;
+  border-radius: 999px;
+  border: 1px solid rgba(227, 164, 88, 0.55);
+  background: rgba(227, 164, 88, 0.14);
+  color: var(--lime);
+  font-family: var(--f-mono);
+  font-size: 0.54rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+.pcard__sim-btn:hover,
+.pcard__sim-btn.is-fault {
+  background: #ed6a5a;
+  border-color: #ed6a5a;
+  color: #fff;
+}
+#trajCanvas,
+#airbrakeCanvas {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 460 / 240;
+  display: block;
+  border-radius: 0.6rem;
+  background: radial-gradient(circle at 50% 50%, #242126 0%, #121113 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* Horizontal bleeds are art direction — the orbital map's outer rings and the
+   rotated marquee strip are meant to be cut by the screen edge. On a narrow
+   viewport they also widened the document, so the whole page could be dragged
+   sideways. `overflow-x: clip` keeps the cut while removing the scroll box, and
+   unlike `hidden` it leaves the vertical axis alone instead of turning these
+   into scroll containers. Vertical bleed is untouched: only the inline axis is
+   clipped. */
+main#top,
+.sys-sec {
+  overflow-x: clip;
+}
+
+/* ---- SYS-03 ascent sandbox: same chassis, avionics accent ---- */
+.pcard__sim--ascent {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 4px 4px 0 color-mix(in srgb, var(--accent) 62%, #4ade80);
+}
+.pcard__sim--ascent .pcard__sim-btn.is-fault {
+  background: #e3a458;
+  border-color: #e3a458;
+  color: #171618;
+}
+.pcard__sim-note {
+  margin: 0;
+  font-family: var(--f-mono);
+  font-size: 0.53rem;
+  line-height: 1.5;
+  letter-spacing: 0.06em;
+  color: rgba(242, 231, 213, 0.42);
+}
+.pcard__sim-foot b.is-band {
+  color: #4ade80;
+}
+.pcard__sim-foot b.is-over {
+  color: #ed6a5a;
+}
+.pcard__sim-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-family: var(--f-mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.12em;
+  color: rgba(242, 231, 213, 0.56);
+}
+.pcard__sim-foot b {
+  color: var(--lime);
+}
+
+/* ---- Technical Arsenal Strip ---- */
+.arsenal {
+  margin-top: 1.8rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--bg2);
+  border: 2px solid var(--text);
+  border-radius: 1.2rem;
+  box-shadow: 6px 6px 0 var(--text);
+  overflow: hidden;
+}
+.arsenal__col {
+  background: var(--panel);
+  padding: 1.35rem 1.5rem;
+}
+.arsenal__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.42rem;
+}
+.arsenal__tags span {
+  font-family: var(--f-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  padding: 0.28rem 0.62rem;
+  border-radius: 6px;
+  border: 1px solid var(--line-strong);
+  background: var(--panel2);
+  color: var(--text);
+  transition: border-color 0.2s, background 0.2s, transform 0.2s;
+}
+.arsenal__tags span:hover {
+  border-color: var(--accent);
+  background: var(--bg);
+  transform: translateY(-1px);
+}
+
+/* ---- Teaser actions ---- */
+.teaser__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+/* ---- Mission Control Command Palette (⌘K) & Executive Dossier Modal ---- */
+.bw-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  background: rgba(16, 15, 17, 0.68);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.2rem;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.24s var(--ease), visibility 0s linear 0.24s;
+}
+.bw-modal-backdrop.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.24s var(--ease), visibility 0s;
+}
+.bw-cmd {
+  width: min(640px, 94vw);
+  max-height: 80dvh;
+  background: #1c1b1d;
+  color: #f2e7d5;
+  border: 2px solid var(--lime);
+  border-radius: 1.2rem;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65), 8px 8px 0 rgba(227, 164, 88, 0.28);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transform: translateY(14px) scale(0.965);
+  transition: transform 0.34s var(--ease-spring), box-shadow 0.34s var(--ease);
+}
+.bw-modal-backdrop.is-open .bw-cmd {
+  transform: none;
+}
+.bw-cmd__head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.9rem 1.15rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.03);
+}
+.bw-cmd__prompt {
+  font-family: var(--f-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--lime);
+  letter-spacing: 0.12em;
+}
+.bw-cmd__input {
+  flex: 1;
+  background: none;
+  border: 0;
+  outline: 0;
+  color: #fff;
+  font-family: var(--f-mono);
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+}
+.bw-cmd__input::placeholder {
+  color: rgba(242, 231, 213, 0.42);
+}
+.bw-cmd__esc {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: rgba(242, 231, 213, 0.75);
+  border-radius: 6px;
+  padding: 0.24rem 0.55rem;
+  font-family: var(--f-mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.18s var(--ease), border-color 0.18s var(--ease), color 0.18s var(--ease);
+}
+.bw-cmd__esc:hover {
+  background: var(--lime);
+  border-color: var(--lime);
+  color: #171618;
+}
+.bw-cmd__list {
+  list-style: none;
+  margin: 0;
+  padding: 0.55rem;
+  overflow-y: auto;
+  max-height: 58dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bw-cmd__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid transparent;
+  border-radius: 0.65rem;
+  background: transparent;
+  color: #f2e7d5;
+  cursor: pointer;
+  font-family: var(--f-body);
+  transition: background 0.18s var(--ease), border-color 0.18s var(--ease), transform 0.18s var(--ease);
+}
+.bw-cmd__item:hover,
+.bw-cmd__item.is-active {
+  background: rgba(227, 164, 88, 0.18);
+  border-color: rgba(227, 164, 88, 0.35);
+  transform: translateX(3px);
+}
+.bw-cmd__item-left {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.bw-cmd__badge {
+  font-family: var(--f-mono);
+  font-size: 0.55rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 0.18rem 0.48rem;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--lime);
+  flex-shrink: 0;
+}
+.bw-cmd__title {
+  font-family: var(--f-display);
+  font-size: 1.05rem;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  color: #fff;
+}
+.bw-cmd__sub {
+  font-family: var(--f-mono);
+  font-size: 0.6rem;
+  color: rgba(242, 231, 213, 0.52);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bw-cmd__foot {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.55rem 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-family: var(--f-mono);
+  font-size: 0.55rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(242, 231, 213, 0.45);
+}
+
+/* ---- Executive Engineering Dossier (2-Page Resume View) ---- */
+.bw-dossier {
+  width: min(880px, 95vw);
+  max-height: 86dvh;
+  background: var(--bg);
+  color: var(--text);
+  border: 2.5px solid var(--text);
+  border-radius: 1.25rem;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55), 10px 10px 0 var(--accent);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transform: translateY(16px) scale(0.965);
+  transition: transform 0.36s var(--ease-spring), box-shadow 0.36s var(--ease);
+}
+.bw-modal-backdrop.is-open .bw-dossier {
+  transform: none;
+}
+.bw-dossier__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.5rem;
+  background: var(--panel);
+  border-bottom: 2px solid var(--text);
+  flex-wrap: wrap;
+}
+.bw-dossier__title {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.bw-dossier__title b {
+  font-family: var(--f-display);
+  font-size: 1.45rem;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+.bw-dossier__title span {
+  font-family: var(--f-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.bw-dossier__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.bw-dossier__body {
+  padding: 1.6rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.4rem;
+}
+.bw-dossier__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.bw-dossier__sec {
+  background: var(--panel);
+  border: 1.5px solid var(--text);
+  border-radius: 0.9rem;
+  padding: 1.1rem 1.25rem;
+}
+.bw-dossier__sec h4 {
+  font-family: var(--f-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin: 0 0 0.7rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid var(--line);
+}
+.bw-dossier__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.bw-dossier__list strong {
+  color: var(--text);
+}
+
+@media (max-width: 960px) {
+  .work-grid { grid-template-columns: 1fr; }
+  .pcard__main { grid-template-columns: 1fr; }
+  .arsenal { grid-template-columns: 1fr; }
+  .bw-dossier__grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .pcard__metrics { grid-template-columns: 1fr; }
+}
+
+/* ---- Touch targets on phones ------------------------------------------
+   A thumb is not a pointer. Every control earns 44 CSS px of height at
+   phone widths — the size Apple's and Google's guidance both settle on —
+   which is why the dock pills, the filter chips, the sandbox button and
+   the header controls all grow here. Links inside prose keep their text
+   size: they are read, not tapped. */
+@media (max-width: 760px) {
+  .work-chip,
+  .pcard__btn,
+  .pcard__sim-btn,
+  .sys__dock-btn,
+  .hero__pill,
+  .nav__cv-btn,
+  .nav__cmd-btn,
+  .nav__toggle {
+    min-height: 44px;
+  }
+  .pcard__sim-btn { padding-block: 0.55rem; }
+  .nav__toggle { height: 44px; min-width: 44px; }
+  .nav__cv-btn,
+  .nav__cmd-btn { min-width: 44px; justify-content: center; }
+  .nav__brand { display: inline-flex; align-items: center; min-height: 44px; }
+}
+
+@media print {
+  body > *:not(#bwDossierModal) { display: none !important; }
+  #bwDossierModal {
+    position: static !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    background: none !important;
+    padding: 0 !important;
+  }
+  .bw-dossier {
+    width: 100% !important;
+    max-height: none !important;
+    box-shadow: none !important;
+    border: 0 !important;
+  }
+  .bw-dossier__actions { display: none !important; }
 }
 
 /* ---- Reduced motion: strip all GSAP-added transforms ---- */

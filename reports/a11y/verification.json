@@ -1,0 +1,250 @@
+{
+  "at": "2026-10-16T02:42:48.387Z",
+  "environment": "Headless Chrome, desktop 1440x1000 + phone 390x844@3x with real touch input, port 9227",
+  "checks": [
+    {
+      "name": "Both sim panels are exposed as named groups",
+      "pass": true,
+      "detail": {
+        "ascentGroup": {
+          "role": "group",
+          "name": "Interactive airbrake apogee flight simulator",
+          "ignored": false,
+          "props": {}
+        },
+        "transferGroup": {
+          "role": "group",
+          "name": "Interactive orbital transfer trajectory simulation",
+          "ignored": false,
+          "props": {}
+        }
+      }
+    },
+    {
+      "name": "Both charts are exposed as named images, so the canvas is not a blank gap",
+      "pass": true,
+      "detail": {
+        "ascentCanvas": {
+          "role": "image",
+          "name": "Rocket ascent profile with active airbrake deployment and the 800 to 820 foot apogee band",
+          "ignored": false,
+          "props": {}
+        },
+        "transferCanvas": {
+          "role": "image",
+          "name": "Earth to Mars orbital trajectory visualization",
+          "ignored": false,
+          "props": {}
+        }
+      }
+    },
+    {
+      "name": "The shear control is a button with a name, a focusable state and a pressed state",
+      "pass": true,
+      "detail": {
+        "role": "button",
+        "name": "INJECT WIND GUST 💨",
+        "ignored": false,
+        "props": {
+          "invalid": "false",
+          "focusable": true,
+          "pressed": "false"
+        }
+      }
+    },
+    {
+      "name": "Each sim carries a polite, atomic live region for its report",
+      "pass": true,
+      "detail": {
+        "abStatusAx": {
+          "role": "status",
+          "name": "",
+          "ignored": false,
+          "props": {
+            "live": "polite",
+            "atomic": true,
+            "relevant": "additions text"
+          }
+        },
+        "simStatusAx": {
+          "role": "status",
+          "name": "",
+          "ignored": false,
+          "props": {
+            "live": "polite",
+            "atomic": true,
+            "relevant": "additions text"
+          }
+        }
+      }
+    },
+    {
+      "name": "Requesting a shear is announced in words, not just drawn",
+      "pass": true,
+      "detail": "Wind shear queued. It applies 2.4 seconds into the next flight, while the brake can still trim the apogee."
+    },
+    {
+      "name": "Clearing a shear is announced",
+      "pass": true,
+      "detail": "Queued wind shear cancelled. The next flight flies in calm air."
+    },
+    {
+      "name": "A completed flight announces its apogee and whether it held the band",
+      "pass": true,
+      "detail": "Flight complete. Apogee 815 feet, inside the 800 to 820 foot target band."
+    },
+    {
+      "name": "Injecting the thruster fault is announced with the response to it",
+      "pass": true,
+      "detail": "Thruster fault injected. Thrust degraded to 62 percent and the transfer now needs 6.14 kilometres per second of delta-v. The Isolation Forest detected the actuator anomaly and the policy re-optimised the trajectory."
+    },
+    {
+      "name": "Clearing the fault is announced",
+      "pass": true,
+      "detail": "Fault cleared. Thrust back to nominal 100 percent and the nominal policy resumed a 5.68 kilometres per second transfer."
+    },
+    {
+      "name": "The sandbox is operable from the keyboard: Enter toggles the shear and the state is exposed",
+      "pass": true,
+      "detail": {
+        "pressBefore": "false",
+        "pressAfter": "true",
+        "statusAfterKey": "Wind shear queued. It applies 2.4 seconds into the next flight, while the brake can still trim the apogee."
+      }
+    },
+    {
+      "name": "Every sim control is a real, visible button",
+      "pass": true,
+      "detail": [
+        {
+          "id": "simFaultBtn",
+          "tab": "visible",
+          "label": "Inject Thruster Fault ⚡"
+        },
+        {
+          "id": "simGustBtn",
+          "tab": "visible",
+          "label": "Inject Wind Gust 💨"
+        }
+      ]
+    },
+    {
+      "name": "The palette is a labelled modal dialog in the tree",
+      "pass": true,
+      "detail": {
+        "role": "dialog",
+        "name": "Mission Control Command Palette",
+        "ignored": false,
+        "props": {
+          "modal": true
+        }
+      }
+    },
+    {
+      "name": "Phone layout keeps the sandbox in the viewport with no sideways scroll",
+      "pass": true,
+      "detail": {
+        "overflow": 0,
+        "canvas": {
+          "w": 276,
+          "h": 144,
+          "fits": true
+        },
+        "gust": {
+          "w": 91,
+          "h": 45
+        },
+        "chipMin": 44,
+        "cols": 1,
+        "dpr": 3
+      }
+    },
+    {
+      "name": "Touch targets are at least 44 CSS pixels tall",
+      "pass": true,
+      "detail": {
+        "gust": {
+          "w": 91,
+          "h": 45
+        },
+        "chipMin": 44
+      }
+    },
+    {
+      "name": "No control outside prose is left under the touch minimum",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "A real finger tap arms the shear and the announcement follows",
+      "pass": true,
+      "detail": {
+        "before": {
+          "pressed": "false",
+          "h": 45,
+          "w": 91
+        },
+        "after": {
+          "pressed": "true",
+          "label": "Clear Wind Gust ↺",
+          "status": "Wind shear injected mid-flight: 32 mile per hour shear reducing effective drag. The airbrakes are trimming the apogee."
+        }
+      }
+    },
+    {
+      "name": "The palette opens from a tap and stays usable at phone width",
+      "pass": true,
+      "detail": {
+        "open": true,
+        "items": 13,
+        "firstHeight": 120,
+        "scrollable": true
+      }
+    },
+    {
+      "name": "A tapped command navigates and the destination does not overflow",
+      "pass": true,
+      "detail": {
+        "planet": "mission",
+        "overflow": 0,
+        "tappedEntry": "0101 · Mission — North Star & Operation LiftoffTarget horizon, 8-phase roadmap, non-negotiable rules"
+      }
+    },
+    {
+      "name": "No uncaught exceptions during the accessibility and touch run",
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "failures": [],
+  "measurements": {
+    "gustAX": {
+      "role": "button",
+      "name": "INJECT WIND GUST 💨",
+      "ignored": false,
+      "props": {
+        "invalid": "false",
+        "focusable": true,
+        "pressed": "false"
+      }
+    },
+    "flightReport": "Flight complete. Apogee 815 feet, inside the 800 to 820 foot target band.",
+    "phone": {
+      "overflow": 0,
+      "canvas": {
+        "w": 276,
+        "h": 144,
+        "fits": true
+      },
+      "gust": {
+        "w": 91,
+        "h": 45
+      },
+      "chipMin": 44,
+      "cols": 1,
+      "dpr": 3
+    },
+    "undersized": [],
+    "tappedEntry": "0101 · Mission — North Star & Operation LiftoffTarget horizon, 8-phase roadmap, non-negotiable rules"
+  }
+}

@@ -1,0 +1,278 @@
+{
+  "at": "2026-10-16T03:34:21.259Z",
+  "environment": "Headless Chrome 1440x1000, real CDP input, port 9227",
+  "checks": [
+    {
+      "name": "Meta+K opens Mission Control with commands listed",
+      "pass": true,
+      "detail": 13
+    },
+    {
+      "name": "Typing filters the command list to matching entries",
+      "pass": true,
+      "detail": "09 · Deadlines — 65 STEM Programs & Live Countdowns"
+    },
+    {
+      "name": "Enter executes the highlighted command (SPA navigation)",
+      "pass": true
+    },
+    {
+      "name": "Escape closes the palette",
+      "pass": true
+    },
+    {
+      "name": "Dossier opens with all four sections and a print control",
+      "pass": true,
+      "detail": {
+        "sections": 4,
+        "items": 20,
+        "print": true
+      }
+    },
+    {
+      "name": "Print control survives a click",
+      "pass": true
+    },
+    {
+      "name": "Dossier closes from its own Close control",
+      "pass": true
+    },
+    {
+      "name": "Every domain filter shows a non-empty subset of the six systems",
+      "pass": true,
+      "detail": {
+        "all": 6,
+        "aerospace": 4,
+        "hardware": 1,
+        "ai": 5
+      }
+    },
+    {
+      "name": "Transfer console repaints while on screen",
+      "pass": true
+    },
+    {
+      "name": "Thruster fault injection switches the controller readout to the isolation-forest policy",
+      "pass": true,
+      "detail": {
+        "policy": "IF-DETECT → PPO-REOPT",
+        "dv": "6.14 km/s (+0.46)",
+        "thrust": "DEGRADED 62%",
+        "pressed": true
+      }
+    },
+    {
+      "name": "Fault clears back to the nominal policy",
+      "pass": true
+    },
+    {
+      "name": "Calm flight trims its true peak into the 800–820 ft band",
+      "pass": true,
+      "detail": "815 ft (peak, calm) 815 ft ✓"
+    },
+    {
+      "name": "Airbrake canvas is animating while on screen",
+      "pass": true
+    },
+    {
+      "name": "A shear requested before the trim window opens is queued, not dropped",
+      "pass": true,
+      "detail": "Gust armed — next flight ↺"
+    },
+    {
+      "name": "Injected shear is reported in the wind telemetry",
+      "pass": true,
+      "detail": "18 mph"
+    },
+    {
+      "name": "The brake law holds the band through the shear peak",
+      "pass": true,
+      "detail": {
+        "peak": 816,
+        "apogee": "816 ft ✓",
+        "wind": "18 mph",
+        "label": "Clear Wind Gust ↺",
+        "armed": true
+      }
+    },
+    {
+      "name": "A shear on the current flight can be cleared",
+      "pass": true,
+      "detail": {
+        "wind": "calm",
+        "label": "Inject Wind Gust 💨"
+      }
+    },
+    {
+      "name": "A shear requested after apogee is queued for the next flight",
+      "pass": true,
+      "detail": "Gust armed — next flight ↺"
+    },
+    {
+      "name": "A queued shear can be cancelled",
+      "pass": true
+    },
+    {
+      "name": "Airbrake canvas stops painting while off screen",
+      "pass": true
+    },
+    {
+      "name": "Transfer console stops painting while off screen",
+      "pass": true
+    },
+    {
+      "name": "Airbrake canvas resumes when scrolled back into view",
+      "pass": true
+    },
+    {
+      "name": "Reduced motion still paints a completed flight profile",
+      "pass": true,
+      "detail": "815 ft ✓"
+    },
+    {
+      "name": "Reduced motion holds the profile still instead of animating",
+      "pass": true
+    },
+    {
+      "name": "Reduced-motion shear is still computed and reported",
+      "pass": true,
+      "detail": {
+        "wind": "18 mph",
+        "apogee": "816 ft ✓",
+        "label": "Clear Wind Gust ↺"
+      }
+    },
+    {
+      "name": "Reduced-motion shear portrait is also static",
+      "pass": true
+    },
+    {
+      "name": "Reduced-motion shear can be cleared back to calm",
+      "pass": true
+    },
+    {
+      "name": "Command palette exposes a labelled modal dialog with a listbox of options",
+      "pass": true,
+      "detail": {
+        "role": "dialog",
+        "options": 13,
+        "selected": 1
+      }
+    },
+    {
+      "name": "Arrow keys move the palette selection",
+      "pass": true,
+      "detail": {
+        "firstActive": "00 · System Overview & Flagship Work",
+        "secondActive": "Open Executive Engineering Dossier"
+      }
+    },
+    {
+      "name": "Both sim canvases and both sim panels carry accessible names",
+      "pass": true,
+      "detail": {
+        "canvases": [
+          {
+            "id": "trajCanvas",
+            "label": 46
+          },
+          {
+            "id": "airbrakeCanvas",
+            "label": 89
+          }
+        ],
+        "sims": [
+          {
+            "label": 50
+          },
+          {
+            "label": 44
+          }
+        ]
+      }
+    },
+    {
+      "name": "The brake control exposes a pressed state",
+      "pass": true,
+      "detail": "false"
+    },
+    {
+      "name": "Every system card keeps its heading and outbound links",
+      "pass": true,
+      "detail": [
+        {
+          "title": true,
+          "links": 2
+        },
+        {
+          "title": true,
+          "links": 1
+        },
+        {
+          "title": true,
+          "links": 2
+        },
+        {
+          "title": true,
+          "links": 1
+        },
+        {
+          "title": true,
+          "links": 1
+        },
+        {
+          "title": true,
+          "links": 1
+        }
+      ]
+    },
+    {
+      "name": "Narrow layout stacks the showcase into one column",
+      "pass": true,
+      "detail": 1
+    },
+    {
+      "name": "Narrow layout keeps the sandbox inside the viewport with no sideways scroll",
+      "pass": true,
+      "detail": {
+        "cols": 1,
+        "fits": true,
+        "overflow": -15,
+        "header": "TELEMETRY // EARTH → MAR"
+      }
+    },
+    {
+      "name": "Custom cursor dot, reticle, and HUD remain visible and above newly added modals",
+      "pass": true,
+      "detail": {
+        "dotDisplay": "block",
+        "dotZ": 2147483630,
+        "retZ": 2147483610,
+        "hudZ": 2147483620,
+        "modalZ": 500,
+        "itemCursor": "none",
+        "locked": true,
+        "hudText": "[LOCK // SYSTEM OVERVIEW & ]"
+      }
+    },
+    {
+      "name": "Hovering a text input switches the custom cursor to .is-text while preserving I-beam input cursor",
+      "pass": true,
+      "detail": {
+        "isText": true,
+        "inputCursor": "text"
+      }
+    },
+    {
+      "name": "No uncaught exceptions during the portfolio run",
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "failures": [],
+  "measurements": {
+    "calmPeak": 815,
+    "gustPeak": 816,
+    "reducedApogee": "815 ft ✓"
+  }
+}

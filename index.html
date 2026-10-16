@@ -10,12 +10,12 @@
 <link rel="stylesheet" href="css/style.css" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js" />
 <script type="importmap">
 { "imports": {
     "three": "https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js"
 } }
 </script>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js" />
 </head>
 <body data-planet="sol">
 
@@ -104,10 +104,17 @@
         <span>YMCA Lifeguard · ARC certified</span>
         <span>AP Scholar with Distinction</span>
       </div>
-      <a class="cta" href="#system" data-scroll>
-        <span class="cta__large">Enter the System</span>
-        <span class="cta__small">nine planets below — click one to fly there ↓</span>
-      </a>
+      <div class="hero__actions">
+        <a class="cta" href="#work" data-scroll>
+          <span class="cta__large">Explore Engineering Work</span>
+          <span class="cta__small">flagship projects · research · hardware ↓</span>
+        </a>
+        <div class="hero__quick">
+          <a class="hero__pill" href="#system" data-scroll><span class="hero__pill-dot"></span>9-Planet System</a>
+          <button type="button" class="hero__pill" data-open-dossier><span class="hero__pill-ico">◈</span>Executive Dossier</button>
+          <button type="button" class="hero__pill" data-open-cmd><span class="hero__pill-ico">⌘K</span>Mission Control</button>
+        </div>
+      </div>
     </div>
   </div>
 </section>
@@ -143,6 +150,196 @@
     <span>Mission: The Frontier</span><i>✦</i>
   </div>
 </div>
+
+<!-- ============ FLAGSHIP ENGINEERING & RESEARCH PORTFOLIO ============ -->
+<section class="sec work-sec" id="work">
+  <div class="wrap">
+    <header class="sec__head reveal flip3d">
+      <span class="planet" style="--pc:var(--p1)" aria-hidden="true"><span class="planet__ring"></span><span class="planet__orb"></span><span class="planet__num">★</span></span>
+      <span class="sec__num">★</span>
+      <div><h2 class="sec__title">Flagship Work</h2><p class="sec__label">Autonomous space systems · astrodynamics research · embedded avionics · full-stack platforms</p></div>
+    </header>
+
+    <div class="work-filters reveal" role="tablist" aria-label="Filter projects by domain">
+      <button type="button" class="work-chip is-on" data-work-filter="all" role="tab" aria-selected="true">All Systems (6)</button>
+      <button type="button" class="work-chip" data-work-filter="aerospace" role="tab" aria-selected="false">GNC &amp; Astrodynamics</button>
+      <button type="button" class="work-chip" data-work-filter="hardware" role="tab" aria-selected="false">Avionics &amp; Rocketry</button>
+      <button type="button" class="work-chip" data-work-filter="ai" role="tab" aria-selected="false">AI &amp; Platforms</button>
+    </div>
+
+    <div class="work-grid">
+      <!-- P01: ARES 1 -->
+      <article class="pcard pcard--featured reveal" data-work-cat="aerospace ai">
+        <div class="pcard__top">
+          <span class="pcard__id">SYS-01 // ASTRODYNAMICS &amp; RL</span>
+          <span class="pcard__status pcard__status--live"><i></i>LIVE TELEMETRY · STARDANCE</span>
+        </div>
+        <div class="pcard__main">
+          <div class="pcard__copy">
+            <h3 class="pcard__title">Ares 1 — Autonomous Low-Thrust Trajectory Console</h3>
+            <p class="pcard__desc">Interactive 3D mission control console and empirical research platform: a Proximal Policy Optimization (PPO) agent flies a low-thrust spacecraft across an 11,040-hour Earth–Mars transfer while its thruster degrades in flight and an Isolation Forest anomaly engine detects unseen actuator faults in real time.</p>
+            <div class="pcard__metrics">
+              <div class="pcard__metric"><b>11,040 h</b><span>Earth–Mars transfer horizon</span></div>
+              <div class="pcard__metric"><b>PPO + IF</b><span>Dual fault-recovery architecture</span></div>
+              <div class="pcard__metric"><b>JEI</b><span>Manuscript in preparation</span></div>
+            </div>
+            <div class="pcard__stack">
+              <span>PyTorch</span><span>Skyfield</span><span>Stable-Baselines3</span><span>Three.js / WebGL</span><span>Isolation Forest</span>
+            </div>
+            <div class="pcard__links">
+              <a class="pcard__btn pcard__btn--primary" href="https://wub796.github.io/research" target="_blank" rel="noopener">Launch Live Console ↗</a>
+              <a class="pcard__btn" href="extracurriculars.html" data-warp data-orb-hash="#orb-extracurriculars-5">Inspect Vessel E5 →</a>
+            </div>
+          </div>
+          <div class="pcard__sim" role="group" aria-label="Interactive orbital transfer trajectory simulation">
+            <div class="pcard__sim-head">
+              <span>TELEMETRY // EARTH → MARS LOW-THRUST TRANSFER</span>
+              <button type="button" class="pcard__sim-btn" id="simFaultBtn" title="Inject simulated thruster degradation fault">Inject Thruster Fault ⚡</button>
+            </div>
+            <canvas id="trajCanvas" width="460" height="240" role="img" aria-label="Earth to Mars orbital trajectory visualization"></canvas>
+            <div class="pcard__sim-foot">
+              <span>Δv: <b id="simDv">5.68 km/s</b></span>
+              <span>THRUST: <b id="simThrust">NOMINAL 100%</b></span>
+              <span>POLICY: <b id="simPolicy">PPO-CONV</b></span>
+            </div>
+            <!-- The canvas animates far faster than anyone can read, so the
+                 flight is reported once, in words, at the moments that matter. -->
+            <p class="sr-only" role="status" aria-live="polite" id="simStatus"></p>
+          </div>
+        </div>
+      </article>
+
+      <!-- P02: SPACECRAFT TRAJECTORY RESEARCH -->
+      <article class="pcard reveal" data-work-cat="aerospace ai">
+        <div class="pcard__top">
+          <span class="pcard__id">SYS-02 // RESEARCH PAPER</span>
+          <span class="pcard__status">JEI MANUSCRIPT</span>
+        </div>
+        <h3 class="pcard__title">Onboard Fault-Tolerant Spacecraft Trajectory Re-Optimization</h3>
+        <p class="pcard__desc">First-author research coupling unsupervised Isolation Forest telemetry screening with reinforcement learning policy adaptation to recover interplanetary transfer trajectories under asymmetric thruster degradation and gimbal lock.</p>
+        <div class="pcard__stack">
+          <span>Python</span><span>PyTorch</span><span>Astrodynamics</span><span>Reinforcement Learning</span><span>LaTeX</span>
+        </div>
+        <div class="pcard__links">
+          <a class="pcard__btn" href="extracurriculars.html" data-warp data-orb-hash="#orb-extracurriculars-3">Read Research Brief →</a>
+          <button type="button" class="pcard__btn" data-open-dossier>View in Dossier</button>
+        </div>
+      </article>
+
+      <!-- P03: CUSTOM AVIONICS FLIGHT LOGGER -->
+      <article class="pcard pcard--featured reveal" data-work-cat="hardware aerospace">
+        <div class="pcard__top">
+          <span class="pcard__id">SYS-03 // EMBEDDED AVIONICS</span>
+          <span class="pcard__status pcard__status--live"><i></i>50 HZ FLIGHT TELEMETRY</span>
+        </div>
+        <div class="pcard__main">
+          <div class="pcard__copy">
+            <h3 class="pcard__title">TinyML Edge-AI Avionics Flight Logger &amp; Airbrake Controller</h3>
+            <p class="pcard__desc">Custom C++ flight computer on Arduino Nano 33 BLE Sense integrating BMP280 barometric altimetry and MPU-6050 6-axis IMU at 50 Hz. Drives active airbrake deployment trained via 6-DOF RocketPy + PPO simulation to hit an exact 800–820 ft apogee.</p>
+            <div class="pcard__metrics">
+              <div class="pcard__metric"><b>50 Hz</b><span>IMU + baro telemetry rate</span></div>
+              <div class="pcard__metric"><b>800–820 ft</b><span>Airbrake apogee target band</span></div>
+              <div class="pcard__metric"><b>TinyML</b><span>On-device edge inference</span></div>
+            </div>
+            <div class="pcard__stack">
+              <span>Embedded C++</span><span>TinyML</span><span>Arduino BLE Sense</span><span>RocketPy 6-DOF</span><span>Custom PCB</span>
+            </div>
+            <div class="pcard__links">
+              <a class="pcard__btn" href="extracurriculars.html" data-warp data-orb-hash="#orb-extracurriculars-7">Avionics Spec →</a>
+              <a class="pcard__btn" href="extracurriculars.html" data-warp data-orb-hash="#orb-extracurriculars-8">Airbrake Control →</a>
+            </div>
+          </div>
+          <div class="pcard__sim pcard__sim--ascent" role="group" aria-label="Interactive airbrake apogee flight simulator">
+            <div class="pcard__sim-head">
+              <span>ASCENT SANDBOX // AIRBRAKE TRIM TO 800–820 FT</span>
+              <button type="button" class="pcard__sim-btn" id="simGustBtn" title="Inject a shear that reduces effective drag and watch the airbrakes answer it">Inject Wind Gust 💨</button>
+            </div>
+            <canvas id="airbrakeCanvas" width="460" height="240" role="img" aria-label="Rocket ascent profile with active airbrake deployment and the 800 to 820 foot apogee band"></canvas>
+            <div class="pcard__sim-foot">
+              <span>APOGEE: <b id="abApogee">—</b></span>
+              <span>BRAKE: <b id="abBrake">0%</b></span>
+              <span>WIND: <b id="abWind">calm</b></span>
+            </div>
+            <p class="pcard__sim-note">Flight model and brake law integrated live in the browser — drag, gravity, gust shear and servo slew, replayed at 2.5×. Not a recorded flight.</p>
+            <!-- Apogee is reported in words once the peak is settled, so the
+                 sandbox is usable without seeing the chart. -->
+            <p class="sr-only" role="status" aria-live="polite" id="abStatus"></p>
+          </div>
+        </div>
+      </article>
+
+      <!-- P04: GRIDEVAC AI -->
+      <article class="pcard reveal" data-work-cat="ai">
+        <div class="pcard__top">
+          <span class="pcard__id">SYS-04 // GEOSPATIAL AI</span>
+          <span class="pcard__status">CONGRESSIONAL APP CHALLENGE</span>
+        </div>
+        <h3 class="pcard__title">GridEvac AI — Flood &amp; Blackout Emergency Routing</h3>
+        <p class="pcard__desc">Real-time disaster evacuation routing engine across Houston's downtown grid during compound flood and substation-blackout cascades. Combines Dijkstra shortest-path graph optimization with unsupervised hazard clustering inside a 3D CesiumJS HUD.</p>
+        <div class="pcard__stack">
+          <span>CesiumJS 3D</span><span>Dijkstra Graph</span><span>Unsupervised ML</span><span>Geospatial HUD</span>
+        </div>
+        <div class="pcard__links">
+          <a class="pcard__btn" href="extracurriculars.html" data-warp data-orb-hash="#orb-extracurriculars-4">Inspect System →</a>
+        </div>
+      </article>
+
+      <!-- P05: SCHOLLECTIVE -->
+      <article class="pcard reveal" data-work-cat="ai">
+        <div class="pcard__top">
+          <span class="pcard__id">SYS-05 // FULL-STACK PLATFORM</span>
+          <span class="pcard__status">CO-FOUNDER · CONRAD CHALLENGE</span>
+        </div>
+        <h3 class="pcard__title">Schollective — Research Mentorship Matching Platform</h3>
+        <p class="pcard__desc">Co-founded nonprofit and engineered the production platform pairing high-school researchers with university faculty mentors. Built with Next.js 15, Neon serverless PostgreSQL, Auth, Tailwind CSS v4, Three.js, PostHog telemetry, and automated CI/CD.</p>
+        <div class="pcard__stack">
+          <span>Next.js 15</span><span>Neon PostgreSQL</span><span>Tailwind v4</span><span>Three.js</span><span>PostHog</span>
+        </div>
+        <div class="pcard__links">
+          <a class="pcard__btn" href="extracurriculars.html" data-warp data-orb-hash="#orb-extracurriculars-6">Platform Architecture →</a>
+        </div>
+      </article>
+
+      <!-- P06: THE SYSTEM / ORBITAL PORTFOLIO -->
+      <article class="pcard reveal" data-work-cat="aerospace ai">
+        <div class="pcard__top">
+          <span class="pcard__id">SYS-06 // WEBGL ARCHITECTURE</span>
+          <span class="pcard__status">THIS SYSTEM</span>
+        </div>
+        <h3 class="pcard__title">The System — 10-World WebGL Orbital Architecture</h3>
+        <p class="pcard__desc">Zero-dependency custom SPA router, procedural 1024×512 planetary surface &amp; bump-map generator in Three.js, 10 Hz screen-space orbital projection rig, compositor-only WAAPI spacecraft kinematics, and live astro-navigation telemetry HUD.</p>
+        <div class="pcard__stack">
+          <span>Three.js WebGL</span><span>GSAP + Lenis</span><span>Anime.js v4</span><span>WAAPI Compositor</span>
+        </div>
+        <div class="pcard__links">
+          <a class="pcard__btn" href="#system" data-scroll>Explore Orbital Map ↓</a>
+        </div>
+      </article>
+    </div>
+
+    <!-- TECHNICAL ARSENAL & CREDENTIALS MATRIX -->
+    <div class="arsenal reveal">
+      <div class="arsenal__col">
+        <h3 class="mini-h">Flight &amp; Simulation Stack</h3>
+        <div class="arsenal__tags">
+          <span>Python</span><span>C++ (Embedded)</span><span>Java (AP CS A)</span><span>PyTorch</span><span>Stable-Baselines3 (PPO)</span><span>Skyfield Astrodynamics</span><span>RocketPy 6-DOF</span><span>Scikit-Learn</span>
+        </div>
+      </div>
+      <div class="arsenal__col">
+        <h3 class="mini-h">Hardware, CAD &amp; Lab</h3>
+        <div class="arsenal__tags">
+          <span>Arduino Nano 33 BLE</span><span>TinyML</span><span>MPU-6050 IMU</span><span>BMP280 Altimetry</span><span>Custom PCB Layout</span><span>Active Airbrakes</span><span>Suborbital Payloads</span><span>TXRX Labs Fab</span>
+        </div>
+      </div>
+      <div class="arsenal__col">
+        <h3 class="mini-h">Web, Visualization &amp; Ops</h3>
+        <div class="arsenal__tags">
+          <span>Three.js / WebGL</span><span>CesiumJS</span><span>Next.js 15 / React</span><span>Neon PostgreSQL</span><span>GSAP / Lenis</span><span>Git / GitHub CI</span><span>PostHog Analytics</span><span>LaTeX</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
 
 <!-- ============ 00 THE SYSTEM (orbital map — the site itself) ============ -->
 <section class="sec sys-sec" id="system">
@@ -185,7 +382,12 @@
     <blockquote class="manifesto reveal">
       “Study <em>astronautical engineering</em> at a top-tier university and work at the <em>frontier of space</em>. Everything I build — projects, research, skills, reps in the gym — compounds toward being the kind of applicant and future engineer who belongs there.”
     </blockquote>
-    <p class="foot__sol" style="margin:0"><a href="mission.html" data-warp>fly to 01 · Mission →</a></p>
+    <div class="teaser__actions reveal">
+      <p class="foot__sol" style="margin:0"><a href="mission.html" data-warp>fly to 01 · Mission →</a></p>
+      <button type="button" class="pcard__btn pcard__btn--primary" data-open-dossier>Open Full Engineering Dossier (CV) ◈</button>
+      <a class="pcard__btn" href="https://wub796.github.io/research" target="_blank" rel="noopener">Ares 1 Console ↗</a>
+      <a class="pcard__btn" href="https://github.com/wub796" target="_blank" rel="noopener">GitHub (@wub796) ↗</a>
+    </div>
   </div>
 </section>
 

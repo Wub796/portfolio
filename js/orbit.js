@@ -163,9 +163,10 @@
     }
     function restoreDock() { if (!dock) return; var d = originals.find(function (o) { return o.node === dock; }); if (d && d.marker.parentNode) d.marker.parentNode.insertBefore(dock, d.marker.nextSibling); }
     function backgroundInert(on) {
-      // Decorative fixed layers (custom cursor, comet wake, glow) must never
-      // go inert: the pointer readout is live chrome, not page content.
-      function decorative(n) { return n.id === 'glow' || n.id === 'comet' || n.id === 'cursorDot' || n.id === 'cursorReticle' || n.id === 'cursorHud'; }
+      // Decorative fixed layers (custom cursor, comet wake, glow) and global
+      // modals must never go inert: the pointer readout and command palette are
+      // live chrome, not page content.
+      function decorative(n) { return n.id === 'glow' || n.id === 'comet' || n.id === 'cursorDot' || n.id === 'cursorReticle' || n.id === 'cursorHud' || n.id === 'bwCmdModal' || n.id === 'bwDossierModal'; }
       if (on) { inertSaved = Array.from(document.body.children).filter(function (n) { return n !== panel && n !== veil && n !== live && n !== dock && n.tagName !== 'SCRIPT' && !decorative(n) && !n.classList.contains('orb__void'); }).map(function (n) { var v = n.inert; n.inert = true; return [n, v]; }); }
       else { inertSaved.forEach(function (v) { v[0].inert = v[1]; }); inertSaved = []; }
     }
@@ -511,8 +512,9 @@
         pendingFinish = finish;
         if (reduced.matches) finish(); else closeTimer = later(finish, 560);
       }
+      var handleDownY = null;
       listen(close, 'click', closePanel);
-      listen(handle, 'click', function (e) { if (e.detail === 0 || performance.now() > handleClickBlockedUntil) closePanel(); });
+      listen(handle, 'click', function (e) { if (e.detail === 0 || (performance.now() > handleClickBlockedUntil && (handleDownY === null || Math.abs(e.clientY - handleDownY) <= 4))) closePanel(); });
       listen(veil, 'click', function () { if (performance.now() - outsideAt > 260) closePanel(); });
       listen(prevBody, 'click', function () { open(state.openIndex - 1); }); listen(nextBody, 'click', function () { open(state.openIndex + 1); });
       listen(content, 'scroll', function () { panel.classList.toggle('orb__scrolled', content.scrollTop > 12); });
@@ -527,6 +529,7 @@
         stage.style.setProperty('--orb-scroll', progress.toFixed(3));
       }, { passive: true });
       listen(document, 'keydown', function (e) {
+        if (document.querySelector('.bw-modal-backdrop.is-open')) return;
         var typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.isContentEditable;
         if (e.key === 'Escape' && lockedIndex >= 0) { e.preventDefault(); e.stopImmediatePropagation(); closePanel(); return; }
         if (state.openIndex >= 0) {
@@ -566,6 +569,7 @@
       function settleSheet() {
         if (!sheetDrag) return;
         var offset = sheetDrag.offset; sheetDrag = null; panel.classList.remove('orb__dragging');
+        if (offset > 4) handleClickBlockedUntil = performance.now() + 500;
         if (!reduced.matches && offset > 0 && panel.animate) {
           sheetSettle = panel.animate([{ transform: 'translate3d(0,' + offset + 'px,0)' }, { transform: 'translate3d(0,0,0)' }], { duration: 180, easing: 'cubic-bezier(.16,1,.3,1)' });
           sheetSettle.onfinish = function () { sheetSettle.cancel(); sheetSettle = null; };
@@ -573,6 +577,7 @@
         panel.style.transform = ''; panel.style.removeProperty('--orb-sheet-offset');
       }
       listen(handle, 'pointerdown', function (e) {
+        handleDownY = e.clientY;
         if (!mobile || state.phase !== 'open' || !e.isPrimary || e.button !== 0) return;
         if (sheetSettle) { sheetSettle.cancel(); sheetSettle = null; }
         panel.style.animation = 'none'; panel.classList.add('orb__dragging');
@@ -586,6 +591,7 @@
         if (!reduced.matches) { panel.style.transform = 'translate3d(0,' + sheetDrag.offset + 'px,0)'; panel.style.setProperty('--orb-sheet-offset', sheetDrag.offset + 'px'); }
       });
       listen(handle, 'pointerup', function (e) {
+        if (handleDownY !== null && Math.abs(e.clientY - handleDownY) > 4) handleClickBlockedUntil = performance.now() + 500;
         if (!sheetDrag || e.pointerId !== sheetDrag.id) return;
         // Browsers may coalesce the last pointermove. Suppress the synthetic
         // click from the release delta too, so a short fast pull is not a tap.

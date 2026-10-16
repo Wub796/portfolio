@@ -1,0 +1,240 @@
+{
+  "at": "2026-10-16T02:48:41.443Z",
+  "environment": "Chrome with the GPU enabled (port 9229), 1440x1000, real Metal/ANGLE renderer",
+  "checks": [
+    {
+      "name": "The listener is running on hardware acceleration, not SwiftShader",
+      "pass": true,
+      "detail": {
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+        "vendor": "Google Inc. (Apple)",
+        "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+      }
+    },
+    {
+      "name": "The planet canvas holds a live WebGL context on that renderer",
+      "pass": true,
+      "detail": {
+        "context": "live",
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+        "lost": false
+      }
+    },
+    {
+      "name": "The landing scene paces at display rate on real hardware",
+      "pass": true,
+      "detail": {
+        "frames": 151,
+        "seconds": 2.5143,
+        "fps": 60.1,
+        "meanGap": 16.65,
+        "p95Gap": 16.7,
+        "maxGap": 16.8,
+        "longFrames": 0
+      }
+    },
+    {
+      "name": "Orbital flight subscribes to the compositor, not to layout, on real hardware",
+      "pass": true,
+      "detail": {
+        "layoutCount": 0,
+        "layoutDuration": 0
+      }
+    },
+    {
+      "name": "The docked-planet scene holds display rate",
+      "pass": true,
+      "detail": {
+        "frames": 121,
+        "seconds": 2.0051000000476837,
+        "fps": 60.3,
+        "meanGap": 16.57,
+        "p95Gap": 16.7,
+        "maxGap": 16.8,
+        "longFrames": 0
+      }
+    },
+    {
+      "name": "Reading a docked planet adds no recurring layout work",
+      "pass": true,
+      "detail": {
+        "frames": 151,
+        "seconds": 2.5026,
+        "fps": 60.3,
+        "meanGap": 16.57,
+        "p95Gap": 16.7,
+        "maxGap": 16.8,
+        "longFrames": 0,
+        "openingLayouts": 1,
+        "layoutCount": 0,
+        "layoutDuration": 0
+      }
+    },
+    {
+      "name": "Opening the reading panel lays out once to mount, and never again",
+      "pass": true,
+      "detail": {
+        "openingLayouts": 1
+      }
+    },
+    {
+      "name": "The airbrake sandbox redraws once per displayed frame on real hardware",
+      "pass": true,
+      "detail": {
+        "paints": 151,
+        "frames": 151
+      }
+    },
+    {
+      "name": "The sandbox does not cost frames on real hardware",
+      "pass": true,
+      "detail": {
+        "frames": 151,
+        "seconds": 2.5086999999999997,
+        "fps": 60.2,
+        "meanGap": 16.61,
+        "p95Gap": 16.7,
+        "maxGap": 16.8,
+        "longFrames": 0
+      }
+    },
+    {
+      "name": "The transfer console also holds display rate while it animates",
+      "pass": true,
+      "detail": {
+        "frames": 121,
+        "seconds": 2.0122000000476836,
+        "fps": 60.1,
+        "meanGap": 16.63,
+        "p95Gap": 16.7,
+        "maxGap": 16.8,
+        "longFrames": 0
+      }
+    },
+    {
+      "name": "A paused animation seeks to distinct transforms inside one page expression",
+      "pass": true,
+      "detail": {
+        "name": "sunPulse",
+        "distinctTransforms": 4,
+        "distinctClips": 1
+      }
+    },
+    {
+      "name": "An in-expression read agrees with a read from a separate expression",
+      "pass": true,
+      "detail": {
+        "inExpression": "matrix(1.04592, 0, 0, 1.04592, -390, -390)",
+        "acrossCDP": "matrix(1.04592, 0, 0, 1.04592, -390, -390)"
+      }
+    },
+    {
+      "name": "No uncaught exceptions with the GPU live",
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "failures": [],
+  "measurements": {
+    "gpu": {
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "vendor": "Google Inc. (Apple)",
+      "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+    },
+    "sceneGpu": {
+      "context": "live",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "lost": false
+    },
+    "solPace": {
+      "frames": 151,
+      "seconds": 2.5143,
+      "fps": 60.1,
+      "meanGap": 16.65,
+      "p95Gap": 16.7,
+      "maxGap": 16.8,
+      "longFrames": 0
+    },
+    "idleFlight": {
+      "frames": 121,
+      "seconds": 2.0051000000476837,
+      "fps": 60.3,
+      "meanGap": 16.57,
+      "p95Gap": 16.7,
+      "maxGap": 16.8,
+      "longFrames": 0,
+      "layoutCount": 0,
+      "layoutDuration": 0
+    },
+    "dockedFlight": {
+      "frames": 151,
+      "seconds": 2.5026,
+      "fps": 60.3,
+      "meanGap": 16.57,
+      "p95Gap": 16.7,
+      "maxGap": 16.8,
+      "longFrames": 0,
+      "openingLayouts": 1,
+      "layoutCount": 0,
+      "layoutDuration": 0
+    },
+    "airbrakeCanvas": {
+      "paints": 151,
+      "pace": {
+        "frames": 151,
+        "seconds": 2.5086999999999997,
+        "fps": 60.2,
+        "meanGap": 16.61,
+        "p95Gap": 16.7,
+        "maxGap": 16.8,
+        "longFrames": 0
+      },
+      "paintsPerSecond": 60.2
+    },
+    "transferCanvas": {
+      "frames": 121,
+      "seconds": 2.0122000000476836,
+      "fps": 60.1,
+      "meanGap": 16.63,
+      "p95Gap": 16.7,
+      "maxGap": 16.8,
+      "longFrames": 0
+    },
+    "pausedSeek": {
+      "name": "sunPulse",
+      "target": "hero__sun",
+      "duration": 8000,
+      "samples": [
+        {
+          "at": 0.1,
+          "transform": "matrix(1.00408, 0, 0, 1.00408, -390, -390)",
+          "clipPath": "none",
+          "opacity": "0.724498"
+        },
+        {
+          "at": 0.35,
+          "transform": "matrix(1.04063, 0, 0, 1.04063, -390, -390)",
+          "clipPath": "none",
+          "opacity": "0.943781"
+        },
+        {
+          "at": 0.6,
+          "transform": "matrix(1.04592, 0, 0, 1.04592, -390, -390)",
+          "clipPath": "none",
+          "opacity": "0.975502"
+        },
+        {
+          "at": 0.85,
+          "transform": "matrix(1.00937, 0, 0, 1.00937, -390, -390)",
+          "clipPath": "none",
+          "opacity": "0.756219"
+        }
+      ],
+      "distinctTransforms": 4,
+      "distinctClips": 1
+    },
+    "crossingRead": {
+      "transform": "matrix(1.04592, 0, 0, 1.04592, -390, -390)"
+    }
+  }
+}

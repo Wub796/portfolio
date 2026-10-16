@@ -1811,7 +1811,7 @@
   }
   function prefetch(url) {
     if (!url || url.indexOf(".html") === -1) return;
-    fetchPage(url).catch(function () {});
+    fetchPage(url.split("#")[0]).catch(function () {});
   }
 
   function handlePrefetchTrigger(e) {
@@ -1901,7 +1901,8 @@
     }
 
     /* 3. swap once the exit has finished AND the HTML is in hand */
-    Promise.all([fetchPage(href), wait(EXIT_MS)])
+    var targetHash = href.indexOf("#") !== -1 ? "#" + href.split("#").slice(1).join("#") : "";
+    Promise.all([fetchPage(href.split("#")[0] || "index.html"), wait(EXIT_MS)])
       .then(function (res) {
         var doc = new DOMParser().parseFromString(res[0], "text/html");
         var newMain = doc.getElementById("top");
@@ -1921,6 +1922,9 @@
         if (lenis) lenis.scrollTo(0, { immediate: true, force: true });
         window.scrollTo(0, 0);
         updateNavActive(targetSlug);
+        if (targetHash && window.location.hash !== targetHash) {
+          try { history.replaceState(history.state, doc.title, href); } catch (err) {}
+        }
         initPageFeatures();
         onScroll();
 
@@ -1947,9 +1951,10 @@
     var link = e.target.closest && e.target.closest("a[data-warp], .nav__links a, .rail__node, .foot__nav a, .foot__sol a, .sys__planet, .sys__dock-btn");
     if (link) {
       var href = link.getAttribute("href");
+      var orbHash = link.getAttribute("data-orb-hash") || "";
       if (href && href !== "#" && (href.indexOf(".html") !== -1 || href === "index.html" || href === "/")) {
         e.preventDefault();
-        navigateSpa(href, true);
+        navigateSpa(href + orbHash, true);
         return;
       }
     }
@@ -1973,55 +1978,52 @@
      ------------------------------------------------------------ */
   var glow = document.getElementById("glow");
   var cometCanvas = document.getElementById("comet");
-  var cctx = cometCanvas ? cometCanvas.getContext("2d") : null;
+  var cctx = null;
 
-  if (finePointer && !reducedMotion && glow) {
+  function ensureBodyLayer(id, tag, cls, html) {
+    var el = document.getElementById(id);
+    if (!el) {
+      el = document.createElement(tag);
+      el.id = id;
+      el.setAttribute("aria-hidden", "true");
+      if (html) el.innerHTML = html;
+      document.body.appendChild(el);
+    }
+    if (cls) el.className = cls;
+    return el;
+  }
+
+  if (finePointer && !reducedMotion) {
     document.body.classList.add("has-cursor");
 
-    /* ---- 1. PRECISION POINTER DOT ---- */
-    var dotEl = document.getElementById("cursorDot");
-    if (!dotEl) {
-      dotEl = document.createElement("div");
-      dotEl.id = "cursorDot";
-      dotEl.className = "cursor--dot";
-      dotEl.setAttribute("aria-hidden", "true");
-      document.body.appendChild(dotEl);
+    glow = glow || ensureBodyLayer("glow", "div", "glow");
+    cometCanvas = cometCanvas || ensureBodyLayer("comet", "canvas");
+    cctx = cometCanvas ? cometCanvas.getContext("2d") : null;
+
+    var dotEl = ensureBodyLayer("cursorDot", "div", "cursor--dot");
+    var reticle = ensureBodyLayer(
+      "cursorReticle", "div", "cursor-reticle",
+      '<div class="cursor-reticle__ring"></div><div class="cursor-reticle__cross"></div><div class="cursor-reticle__brackets"></div>'
+    );
+    var hudEl = ensureBodyLayer(
+      "cursorHud", "div", "cursor-hud",
+      "<b>[ORBIT]</b> 0 km/h · " + currentPlanet.toUpperCase()
+    );
+    var cursorLayers = [dotEl, reticle, hudEl];
+    function setCursorOpacity(val) {
+      for (var i = 0; i < cursorLayers.length; i++) cursorLayers[i].style.opacity = val;
     }
 
-    /* ---- 2. ASTRO-NAV GYRO RETICLE ---- */
-    var reticle = document.getElementById("cursorReticle");
-    if (!reticle) {
-      reticle = document.createElement("div");
-      reticle.id = "cursorReticle";
-      reticle.className = "cursor-reticle";
-      reticle.setAttribute("aria-hidden", "true");
-      reticle.innerHTML = '<div class="cursor-reticle__ring"></div>' +
-                          '<div class="cursor-reticle__cross"></div>' +
-                          '<div class="cursor-reticle__brackets"></div>';
-      document.body.appendChild(reticle);
-    }
-
-    /* ---- 3. LIVE TELEMETRY HUD BADGE ---- */
-    var hudEl = document.getElementById("cursorHud");
-    if (!hudEl) {
-      hudEl = document.createElement("div");
-      hudEl.id = "cursorHud";
-      hudEl.className = "cursor-hud";
-      hudEl.setAttribute("aria-hidden", "true");
-      hudEl.innerHTML = '<b>[ORBIT]</b> 0 km/h · ' + currentPlanet.toUpperCase();
-      document.body.appendChild(hudEl);
-    }
-
-    /* ---- 4. CONSTELLATION ION WAKE CANVAS ---- */
     var dpr = window.devicePixelRatio || 1;
     var cw = 0, ch = 0;
     function resizeCanvas() {
       if (!cometCanvas) return;
+      dpr = window.devicePixelRatio || 1;
       cw = window.innerWidth;
       ch = window.innerHeight;
       cometCanvas.width = cw * dpr;
       cometCanvas.height = ch * dpr;
-      if (cctx) cctx.scale(dpr, dpr);
+      if (cctx) cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     resizeCanvas();
     window.addEventListener("resize", resizeCanvas);
@@ -2030,92 +2032,128 @@
     var shockwaves = [];
     var MAX_PARTICLES = 40;
 
-    /* ---- state ---- */
     var mx = -100, my = -100, dx = -100, dy = -100, rx = -100, ry = -100, gx = -100, gy = -100, hx = -100, hy = -100;
-    var moved = false, followT = 0, lastSpawnT = 0, lastHudT = 0, lastTargetCheckT = 0;
-    var curAng = 0, curStretch = 0;
+    var moved = false, isDown = false, followT = 0, lastSpawnT = 0, lastHudT = 0, lastTargetCheckT = 0;
+    var curAng = 0, curStretch = 0, curPress = 1;
     var currentLockLabel = null;
     var currentLockTarget = null;
-    var cursorTargetSelector = ".orb__body, .orb__panel, .orb__close, .orb__handle, .orb__footer button, a, button, [role='tab'], .dl-card__head, .cta, .row, .uni, .kpi";
+    var CANVAS_LABELS = { trajCanvas: "ARES 1 SIM", airbrakeCanvas: "AIRBRAKE SIM" };
+    var textFieldSelector = "input:not([type=button],[type=submit],[type=reset],[type=checkbox],[type=radio],[type=range],[type=color]), textarea, select, [contenteditable]:not([contenteditable=false])";
+    var cursorTargetSelector = [
+      ".orb__body", ".orb__panel", ".orb__close", ".orb__handle", ".orb__footer button",
+      "a", "button", "[role='tab']", "[role='option']", "[role='button']",
+      ".bw-cmd__item", ".pcard__sim canvas", ".dl-card__head", ".dl-mark",
+      ".cta", ".hero__pill", ".work-chip", ".pcard", ".row", ".uni", ".kpi", ".phase",
+      "[data-cursor-label]"
+    ].join(", ");
+
+    function escapeHudText(str) {
+      return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function resolveCursorLabel(target) {
+      var explicit = CANVAS_LABELS[target.id] || target.getAttribute("data-cursor-label") || target.getAttribute("data-short") || target.getAttribute("aria-label");
+      if (explicit) return explicit;
+      var sub = target.querySelector && target.querySelector(
+        ".bw-cmd__title, .pcard__id, .row__name, .uni__name, .dl-card__t b, .cta__large, .phase b, .kpi b"
+      );
+      var raw = (sub ? sub.textContent : (target.textContent || "")).replace(/\s+/g, " ").trim().replace(/^[◈✦●>\s·0-9/—–-]+/, "");
+      return raw || "TARGET";
+    }
+
+    function setTextCursorMode(on) {
+      for (var i = 0; i < cursorLayers.length; i++) cursorLayers[i].classList.toggle("is-text", on);
+    }
 
     function clearCursorTarget() {
+      var hadLock = !!currentLockTarget || !!currentLockLabel;
       reticle.classList.remove("is-target", "is-orbital");
       dotEl.classList.remove("is-target", "is-orbital");
       hudEl.classList.remove("is-target");
       currentLockTarget = null;
       currentLockLabel = null;
-    }
-
-    function getCursorTarget(node) {
-      return node && node.closest ? node.closest(cursorTargetSelector) : null;
+      if (hadLock) lastHudT = 0;
     }
 
     function setCursorTarget(target) {
       if (!target || currentLockTarget === target) return;
-      reticle.classList.add("is-target");
-      dotEl.classList.add("is-target");
-      hudEl.classList.add("is-target");
-      var orbital = !!target.closest('.orb__body, .orb__panel');
-      reticle.classList.toggle('is-orbital', orbital); dotEl.classList.toggle('is-orbital', orbital);
-      var label = target.getAttribute("data-cursor-label") || target.getAttribute("data-short") || target.getAttribute("aria-label") || target.innerText || "TARGET";
-      label = label.trim().split("\n")[0].substring(0, 16).toUpperCase();
+      for (var i = 0; i < cursorLayers.length; i++) cursorLayers[i].classList.add("is-target");
+      var orbital = !!target.closest(".orb__body, .orb__panel");
+      reticle.classList.toggle("is-orbital", orbital);
+      dotEl.classList.toggle("is-orbital", orbital);
+      var label = resolveCursorLabel(target).trim().split("\n")[0].replace(/\s+/g, " ").substring(0, 18).toUpperCase();
       currentLockTarget = target;
       currentLockLabel = label || "TARGET";
+      lastHudT = 0;
     }
 
     function updateCursorTargetAtPointer() {
       if (!moved || mx < 0 || my < 0 || mx > window.innerWidth || my > window.innerHeight) {
+        setTextCursorMode(false);
         if (currentLockTarget) clearCursorTarget();
         return;
       }
       var underPointer = document.elementFromPoint(mx, my);
-      var target = getCursorTarget(underPointer);
+      var isText = !!(underPointer && underPointer.closest && underPointer.closest(textFieldSelector));
+      setTextCursorMode(isText);
+      if (isText) {
+        if (currentLockTarget) clearCursorTarget();
+        return;
+      }
+      var target = underPointer && underPointer.closest ? underPointer.closest(cursorTargetSelector) : null;
       if (target) setCursorTarget(target);
       else if (currentLockTarget) clearCursorTarget();
     }
 
-    window.addEventListener("mousemove", function (e) {
-      mx = e.clientX; my = e.clientY;
+    window.__refreshCursor = function () {
+      lastHudT = 0;
       updateCursorTargetAtPointer();
+    };
+
+    function onPointerCoord(x, y) {
+      if (typeof x !== "number" || typeof y !== "number" || (x === 0 && y === 0 && !moved)) return;
+      mx = x; my = y;
       if (!moved) {
         moved = true;
-        dx = mx; dy = my;
-        rx = mx; ry = my;
-        hx = mx; hy = my;
-        gx = mx; gy = my;
-        dotEl.style.opacity = "";
-        reticle.style.opacity = "";
-        hudEl.style.opacity = "";
+        dx = rx = hx = gx = mx;
+        dy = ry = hy = gy = my;
+        setCursorOpacity("");
       }
-    }, { passive: true });
+      updateCursorTargetAtPointer();
+    }
 
+    window.addEventListener("mousemove", function (e) { onPointerCoord(e.clientX, e.clientY); }, { passive: true });
+    window.addEventListener("pointermove", function (e) {
+      if (e.pointerType !== "touch") onPointerCoord(e.clientX, e.clientY);
+    }, { passive: true });
     window.addEventListener("scroll", updateCursorTargetAtPointer, { passive: true });
+    document.addEventListener("bw:page-ready", window.__refreshCursor);
     document.addEventListener("bw:orbit", function (event) {
+      var docked = !!(event.detail && event.detail.open);
       clearCursorTarget();
-      dotEl.classList.toggle('is-docked', !!(event.detail && event.detail.open));
-      reticle.classList.toggle('is-docked', !!(event.detail && event.detail.open));
+      dotEl.classList.toggle("is-docked", docked);
+      reticle.classList.toggle("is-docked", docked);
+      window.__refreshCursor();
     });
 
     document.addEventListener("mouseleave", function () {
-      dotEl.style.opacity = "0";
-      reticle.style.opacity = "0";
-      hudEl.style.opacity = "0";
+      setCursorOpacity("0");
+      setTextCursorMode(false);
       clearCursorTarget();
     });
 
-    window.addEventListener("blur", clearCursorTarget);
-
-    document.addEventListener("mouseenter", function () {
-      if (moved) {
-        dotEl.style.opacity = "";
-        reticle.style.opacity = "";
-        hudEl.style.opacity = "";
-      }
+    window.addEventListener("blur", function () {
+      isDown = false;
+      reticle.classList.remove("is-down");
+      setTextCursorMode(false);
+      clearCursorTarget();
     });
 
-    dotEl.style.opacity = "0";
-    reticle.style.opacity = "0";
-    hudEl.style.opacity = "0";
+    document.addEventListener("mouseenter", function () {
+      if (moved) setCursorOpacity("");
+    });
+
+    setCursorOpacity("0");
 
     /* ---- animation loop ---- */
     function follow() {
@@ -2141,7 +2179,11 @@
         gy += (my - gy) * (1 - Math.exp(-dt * 0.006));
       }
 
-      dotEl.style.transform = "translate3d(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px,0) translate(-50%,-50%)";
+      /* Tactile press compression damped in-place around the pointer */
+      var targetPress = isDown ? 0.82 : 1;
+      curPress += (targetPress - curPress) * (1 - Math.exp(-dt * 0.032));
+
+      dotEl.style.transform = "translate3d(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px,0) translate(-50%,-50%) scale(" + (isDown ? 0.78 : 1) + ")";
 
       /* Smooth Velocity & shortest-path Attitude Angle */
       var vx = mx - rx, vy = my - ry;
@@ -2156,11 +2198,13 @@
         curAng += diffAng * (1 - Math.exp(-dt * 0.018));
       }
 
-      /* Elastic velocity stretch */
+      /* Elastic velocity stretch + press compression */
       var targetStretch = Math.min(0.24, dist * 0.0035);
       curStretch += (targetStretch - curStretch) * (1 - Math.exp(-dt * 0.022));
+      var sx = (1 + curStretch) * curPress;
+      var sy = (1 - curStretch * 0.3) * curPress;
 
-      reticle.style.transform = "translate3d(" + rx.toFixed(1) + "px," + ry.toFixed(1) + "px,0) translate(-50%,-50%) rotate(" + curAng.toFixed(3) + "rad) scale(" + (1 + curStretch).toFixed(3) + "," + (1 - curStretch * 0.3).toFixed(3) + ")";
+      reticle.style.transform = "translate3d(" + rx.toFixed(1) + "px," + ry.toFixed(1) + "px,0) translate(-50%,-50%) rotate(" + curAng.toFixed(3) + "rad) scale(" + sx.toFixed(3) + "," + sy.toFixed(3) + ")";
 
       /* A stationary pointer can pass over a new target while the page
          scrolls or content is replaced, so periodically resolve the
@@ -2174,12 +2218,14 @@
          without emitting a mouseout event. Never keep a dead lock alive. */
       if (currentLockTarget && !currentLockTarget.isConnected) clearCursorTarget();
 
-      /* Telemetry HUD position & dynamic readout */
-      hudEl.style.transform = "translate3d(" + (hx + 24).toFixed(1) + "px," + (hy + 18).toFixed(1) + "px,0)";
+      /* Telemetry HUD position & dynamic readout (clamped so it never bleeds off the right/bottom viewport edge) */
+      var hudX = Math.min(hx + 24, Math.max(12, (cw || window.innerWidth) - 190));
+      var hudY = Math.min(hy + 18, Math.max(12, (ch || window.innerHeight) - 38));
+      hudEl.style.transform = "translate3d(" + hudX.toFixed(1) + "px," + hudY.toFixed(1) + "px,0)";
       if (now - lastHudT > 80) {
         lastHudT = now;
         var hudMarkup = currentLockLabel
-          ? '<b>[LOCK // ' + currentLockLabel + ']</b>'
+          ? '<b>[LOCK // ' + escapeHudText(currentLockLabel) + ']</b>'
           : dist > 3 ? '<b>[VEL]</b> ' + speedKmh + ' km/h · ' + Math.round(curAng * 180 / Math.PI) + '°'
           : '<b>[ORBIT]</b> 0 km/h · ' + currentPlanet.toUpperCase();
         if (window.__orbitReading && !currentLockLabel) hudMarkup = '<b>[DOCKED]</b> ' + currentPlanet.toUpperCase();
@@ -2272,7 +2318,9 @@
     follow();
 
     /* ---- 6. INTERACTIVE TARGET LOCK & RCS THRUSTER PULSE ---- */
-    document.addEventListener("mousedown", function () {
+    document.addEventListener("mousedown", function (e) {
+      onPointerCoord(e.clientX, e.clientY);
+      isDown = true;
       reticle.classList.add("is-down");
       /* Spawn impulse RCS shockwave burst on canvas */
       if (cctx) {
@@ -2293,9 +2341,11 @@
     });
 
     document.addEventListener("mouseup", function () {
+      isDown = false;
       reticle.classList.remove("is-down");
     });
-    /* ---- 3D tilt on cards — delegated, so rows swapped in by the router tilt too ---- */
+
+    /* ---- 3D tilt on rows & phases — delegated, so rows swapped in by the router tilt too ---- */
     var tiltEl = null;
     function releaseTilt() {
       if (!tiltEl) return;
@@ -2304,7 +2354,8 @@
       tiltEl = null;
     }
     document.addEventListener("mousemove", function (e) {
-      var el = e.target.closest ? e.target.closest(".row, .uni") : null;
+      var el = e.target.closest ? e.target.closest(".row, .phase") : null;
+      if (el && el.closest(".orb__content")) el = null;
       if (el !== tiltEl) releaseTilt();
       if (!el) return;
       tiltEl = el;
@@ -2312,7 +2363,7 @@
       var px = (e.clientX - r.left) / r.width - 0.5;
       var py = (e.clientY - r.top) / r.height - 0.5;
       el.style.transitionDuration = "0.12s";
-      el.style.transform = "perspective(700px) rotateX(" + (-py * 7).toFixed(2) + "deg) rotateY(" + (px * 9).toFixed(2) + "deg) translateZ(0)";
+      el.style.transform = "perspective(700px) rotateX(" + (-py * 6).toFixed(2) + "deg) rotateY(" + (px * 8).toFixed(2) + "deg) translateZ(0)";
     }, { passive: true });
     document.addEventListener("mouseleave", releaseTilt);
   }
@@ -2540,40 +2591,45 @@
     });
   }
 
-  function initScheduleToggle() {
-    var modeSchool = document.getElementById("modeSchool");
-    var modeSummer = document.getElementById("modeSummer");
-    var tableSchool = document.getElementById("tableSchool");
-    var tableSummer = document.getElementById("tableSummer");
-    if (!modeSchool || !modeSummer || !tableSchool || !tableSummer) return;
-    function setMode(summer) {
-      modeSchool.classList.toggle("is-on", !summer);
-      modeSummer.classList.toggle("is-on", summer);
-      modeSchool.setAttribute("aria-selected", String(!summer));
-      modeSummer.setAttribute("aria-selected", String(summer));
-      tableSchool.hidden = summer;
-      tableSummer.hidden = !summer;
+  function bindDualModeToggle(btnAId, btnBId, panelAId, panelBId, itemSel) {
+    var btnA = document.getElementById(btnAId);
+    var btnB = document.getElementById(btnBId);
+    var panelA = document.getElementById(panelAId);
+    var panelB = document.getElementById(panelBId);
+    if (!btnA || !btnB || !panelA || !panelB) return;
+    function setMode(second) {
+      var shown = second ? panelB : panelA;
+      var wasHidden = shown.hidden;
+      btnA.classList.toggle("is-on", !second);
+      btnB.classList.toggle("is-on", second);
+      btnA.setAttribute("aria-selected", String(!second));
+      btnB.setAttribute("aria-selected", String(second));
+      panelA.hidden = second;
+      panelB.hidden = !second;
+      if (wasHidden && canAnime && !reducedMotion) {
+        var items = itemSel ? shown.querySelectorAll(itemSel) : [];
+        try {
+          anime.animate(items.length ? items : shown, {
+            opacity: [0, 1],
+            translateY: [10, 0],
+            duration: 330,
+            delay: items.length ? anime.stagger(35) : 0,
+            ease: "out(3)",
+          });
+        } catch (err) {}
+      }
+      if (window.__refreshCursor) window.__refreshCursor();
     }
-    modeSchool.addEventListener("click", function () { setMode(false); });
-    modeSummer.addEventListener("click", function () { setMode(true); });
+    btnA.addEventListener("click", function () { setMode(false); });
+    btnB.addEventListener("click", function () { setMode(true); });
+  }
+
+  function initScheduleToggle() {
+    bindDualModeToggle("modeSchool", "modeSummer", "tableSchool", "tableSummer", "");
   }
 
   function initTrainingToggle() {
-    var modeGym = document.getElementById("modeGym");
-    var modeHome = document.getElementById("modeHome");
-    var progGym = document.getElementById("progGym");
-    var progHome = document.getElementById("progHome");
-    if (!modeGym || !modeHome || !progGym || !progHome) return;
-    function setMode(home) {
-      modeGym.classList.toggle("is-on", !home);
-      modeHome.classList.toggle("is-on", home);
-      modeGym.setAttribute("aria-selected", String(!home));
-      modeHome.setAttribute("aria-selected", String(home));
-      progGym.hidden = home;
-      progHome.hidden = !home;
-    }
-    modeGym.addEventListener("click", function () { setMode(false); });
-    modeHome.addEventListener("click", function () { setMode(true); });
+    bindDualModeToggle("modeGym", "modeHome", "progGym", "progHome", ".prog__card");
   }
 
   function pad(n) { return String(n).padStart(2, "0"); }
@@ -3332,7 +3388,7 @@
     }
 
     /* ---- keyboard: / focuses, ↑ ↓ step, Esc clears ---- */
-    document.addEventListener("keydown", function (event) {
+    function onDockKeydown(event) {
       if (!dock.isConnected || (document.documentElement.classList.contains("orb-ready") && !document.documentElement.classList.contains("orb-open"))) return;
       var tag = (document.activeElement && document.activeElement.tagName) || "";
       var typing = tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA";
@@ -3352,7 +3408,8 @@
         var tick = pick ? pick.querySelector(".dl-card__check") : null;
         if (tick) tick.click();
       }
-    });
+    }
+    document.addEventListener("keydown", onDockKeydown);
 
     /* ---- the float: an idle bob plus a nudge from scroll velocity ---- */
     var shell = dock.querySelector(".dl-dock__shell");
@@ -3386,11 +3443,6 @@
       bob.vel = Math.min(1, bob.vel + Math.abs(dy) / 90);
     }
     window.addEventListener("scroll", onFloatScroll, { passive: true });
-    dockFloatStop = function () {
-      if (bob.raf) { window.cancelAnimationFrame(bob.raf); bob.raf = 0; }
-      window.removeEventListener("scroll", onFloatScroll);
-      shell.style.translate = "";
-    };
 
     /* ---- reveal while the list is on screen; tuck away at the footer ---- */
     function setLive(on) {
@@ -3405,16 +3457,11 @@
     }
     var footer = document.querySelector(".foot");
     var gridSet = false, deckSet = false, footerSet = false;
-    /* An empty result collapses the grid to zero height, which is exactly when
-       the navigator matters most: it is the only way back out of that filter.
-       So while nothing matches, the deck's own section keeps it awake and the
-       footer stops tucking it away. */
     function deckEmpty() { return state.shown === 0; }
     function sync() {
       if (document.documentElement.classList.contains("orb-ready")) { setLive(document.documentElement.classList.contains("orb-open")); return; }
       var wanting = deckEmpty();
       var onDeck = gridSet || (wanting && (deckSet || footerSet));
-      /* the footer only tucks it away while there is still a list to leave */
       setLive(onDeck && !(footerSet && !wanting));
     }
     if (typeof IntersectionObserver === "function") {
@@ -3433,7 +3480,8 @@
       gridSet = true; sync();
     }
 
-    document.addEventListener("bw:orbit", function () { if (dock.isConnected) sync(); });
+    function onOrbitDockEvent() { if (dock.isConnected) sync(); }
+    document.addEventListener("bw:orbit", onOrbitDockEvent);
 
     /* ---- progress rail: how far through the deck you are ---- */
     function trackProgress() {
@@ -3443,11 +3491,31 @@
       var p = span > 0 ? (vh * 0.35 - rect.top) / span : 0;
       trackFill.style.transform = "scaleX(" + Math.max(0, Math.min(1, p)).toFixed(4) + ")";
     }
-    document.addEventListener("scroll", function (event) { if (event.target && event.target.classList && event.target.classList.contains("orb__content") && dock.isConnected) { var s = event.target; var p = s.scrollTop / Math.max(1, s.scrollHeight - s.clientHeight); trackFill.style.transform = "scaleX(" + p.toFixed(4) + ")"; } }, true);
+    function onOrbitalScroll(event) {
+      if (event.target && event.target.classList && event.target.classList.contains("orb__content") && dock.isConnected) {
+        var s = event.target;
+        var p = s.scrollTop / Math.max(1, s.scrollHeight - s.clientHeight);
+        trackFill.style.transform = "scaleX(" + p.toFixed(4) + ")";
+      }
+    }
+    function onDockResize() { movePill(dock.querySelector(".dl-chip.is-on")); trackProgress(); }
+    document.addEventListener("scroll", onOrbitalScroll, true);
     trackProgress();
     if (lenis) lenis.on("scroll", trackProgress);
     window.addEventListener("scroll", trackProgress, { passive: true });
-    window.addEventListener("resize", function () { movePill(dock.querySelector(".dl-chip.is-on")); trackProgress(); }, { passive: true });
+    window.addEventListener("resize", onDockResize, { passive: true });
+
+    dockFloatStop = function () {
+      if (bob.raf) { window.cancelAnimationFrame(bob.raf); bob.raf = 0; }
+      window.removeEventListener("scroll", onFloatScroll);
+      window.removeEventListener("scroll", trackProgress);
+      window.removeEventListener("resize", onDockResize);
+      document.removeEventListener("keydown", onDockKeydown);
+      document.removeEventListener("bw:orbit", onOrbitDockEvent);
+      document.removeEventListener("scroll", onOrbitalScroll, true);
+      if (lenis && lenis.off) lenis.off("scroll", trackProgress);
+      shell.style.translate = "";
+    };
 
     /* ---- entrance: the bar assembles itself, then the chips stagger in ---- */
     if (canAnime && !reducedMotion) {
@@ -3770,77 +3838,68 @@
   /* ---- ScrollTrigger-powered section reveals ---- */
   function initGsapScrollReveals() {
     if (!canGsap) return;
-    /* Augment the IntersectionObserver reveals with GSAP-powered
-       section header animations that scrub with scroll position */
+    /* Stagger inner elements of section headers so we never fight the
+       CSS .reveal transform transition on .sec__head itself */
     var secHeads = document.querySelectorAll(".sec__head");
     secHeads.forEach(function (head) {
-      /* sec__head lives inside .reveal — CSS handles opacity/blur.
-         GSAP only adds a supplementary y-slide on scroll. */
-      keepGsap(gsap.from(head, {
-        y: 50,
-        duration: 1,
+      var parts = head.querySelectorAll(".planet, .sec__num, .sec__title, .sec__label");
+      if (!parts.length) return;
+      keepGsap(gsap.from(parts, {
+        y: 18,
+        stagger: 0.05,
+        duration: 0.65,
         ease: "power3.out",
         scrollTrigger: {
           trigger: head,
-          start: "top 85%",
-          end: "top 50%",
+          start: "top 88%",
           toggleActions: "play none none reverse",
         },
       }));
     });
 
-    /* parallax drift on the system map while scrolling */
-    var sysMap = document.querySelector(".sys");
-    if (sysMap) {
-      keepGsap(gsap.to(sysMap, {
-        y: -40,
-        ease: "none",
-        scrollTrigger: {
-          trigger: ".sys-sec",
-          start: "top bottom",
-          end: "bottom top",
-          scrub: 1.5,
-        },
-      }));
-    }
-
-    /* manifesto quote — inside .reveal, so CSS handles opacity */
-    var manifesto = document.querySelector(".manifesto");
-    if (manifesto) {
-      keepGsap(gsap.from(manifesto, {
-        scale: 0.95,
-        duration: 1.2,
-        ease: "power2.out",
-        scrollTrigger: {
-          trigger: manifesto,
-          start: "top 80%",
-          toggleActions: "play none none reverse",
-        },
-      }));
-    }
-
-    /* giant footer text scrub */
-    var footGiant = document.querySelector(".foot__giant");
-    if (footGiant) {
-      keepGsap(gsap.fromTo(footGiant,
-        { x: "5%" },
-        {
-          x: "-10%",
+    /* Only run GSAP scrubs on .sys and .foot__giant if anime.js scrubs are unavailable,
+       preventing two engines from writing competing inline transforms on the same node */
+    if (!canAnime) {
+      var sysMap = document.querySelector(".sys");
+      if (sysMap) {
+        keepGsap(gsap.to(sysMap, {
+          y: -40,
           ease: "none",
           scrollTrigger: {
-            trigger: ".foot",
+            trigger: ".sys-sec",
             start: "top bottom",
-            end: "bottom bottom",
-            scrub: 1,
+            end: "bottom top",
+            scrub: 1.5,
           },
-        }
-      ));
+        }));
+      }
+
+      var footGiant = document.querySelector(".foot__giant");
+      if (footGiant) {
+        keepGsap(gsap.fromTo(footGiant,
+          { x: "5%" },
+          {
+            x: "-10%",
+            ease: "none",
+            scrollTrigger: {
+              trigger: ".foot",
+              start: "top bottom",
+              end: "bottom bottom",
+              scrub: 1,
+            },
+          }
+        ));
+      }
     }
   }
 
   /* ---- velocity-reactive marquee ---- */
+  var marqueeTickerFn = null;
+  var marqueeScrollFn = null;
   function initGsapMarquee() {
     if (!canGsap) return;
+    if (marqueeTickerFn) { gsap.ticker.remove(marqueeTickerFn); marqueeTickerFn = null; }
+    if (marqueeScrollFn && lenis && lenis.off) { lenis.off("scroll", marqueeScrollFn); marqueeScrollFn = null; }
     var track = document.querySelector(".marquee__track");
     if (!track) return;
 
@@ -3861,35 +3920,39 @@
 
     /* speed up on scroll, decay back to base */
     if (lenis) {
-      lenis.on("scroll", function (e) {
+      marqueeScrollFn = function (e) {
         var v = Math.abs(e.velocity);
         velocityFactor.v = baseSpeed + v * 0.004;
-      });
-      /* decay back */
-      gsap.ticker.add(function () {
+      };
+      lenis.on("scroll", marqueeScrollFn);
+      marqueeTickerFn = function () {
         velocityFactor.v += (baseSpeed - velocityFactor.v) * 0.05;
-      });
+      };
+      gsap.ticker.add(marqueeTickerFn);
     }
   }
 
   /* ---- 3D tilt cards (React Bits TiltedCard, vanilla) ---- */
   function initTiltCards() {
     if (!canGsap || !finePointer) return;
-    var cards = document.querySelectorAll(".sys__dock-btn, .uni, .kpi, .dl-card");
+    var cards = document.querySelectorAll(".sys__dock-btn, .uni, .kpi, .pcard");
 
     cards.forEach(function (card) {
       card.style.transformStyle = "preserve-3d";
-      card.style.transition = "transform 0.15s ease-out";
 
       card.addEventListener("mousemove", function (e) {
-        if (card.closest('.orb__content')) return; // reading copy stays planar
+        if (card.closest('.orb__content') || e.target.closest('.pcard__sim')) return; // reading copy and the interactive sim panels stay planar
+        /* Keep CSS shadow/color transitions active while suspending CSS transform transition so GSAP 60fps tilt never lags */
+        card.style.transition = "box-shadow 0.25s cubic-bezier(.22,1,.36,1), background-color 0.25s cubic-bezier(.22,1,.36,1), border-color 0.25s cubic-bezier(.22,1,.36,1), color 0.22s cubic-bezier(.22,1,.36,1), opacity 0.3s cubic-bezier(.22,1,.36,1)";
         var rect = card.getBoundingClientRect();
         var x = (e.clientX - rect.left) / rect.width - 0.5;
         var y = (e.clientY - rect.top) / rect.height - 0.5;
+        var strength = card.classList.contains("pcard--featured") ? 0.35 : 1;
         gsap.to(card, {
-          rotateY: x * 12,
-          rotateX: -y * 8,
-          duration: 0.3,
+          rotateY: x * 9 * strength,
+          rotateX: -y * 6 * strength,
+          y: -2,
+          duration: 0.26,
           ease: "power2.out",
           overwrite: "auto",
         });
@@ -3899,9 +3962,13 @@
         gsap.to(card, {
           rotateY: 0,
           rotateX: 0,
-          duration: 0.5,
-          ease: "elastic.out(1, 0.5)",
+          y: 0,
+          duration: 0.55,
+          ease: "elastic.out(1, 0.55)",
           overwrite: "auto",
+          onComplete: function () {
+            card.style.transition = "";
+          },
         });
       });
     });
@@ -3910,7 +3977,7 @@
   /* ---- spotlight cursor glow on section cards ---- */
   function initSpotlightCards() {
     if (!canGsap || !finePointer) return;
-    var cards = document.querySelectorAll(".sys__dock-btn, .card, .uni, .kpi");
+    var cards = document.querySelectorAll(".sys__dock-btn, .card, .uni, .kpi, .pcard, .mission__col, .rule, .arsenal__col, .bw-dossier__sec");
 
     cards.forEach(function (card) {
       card.addEventListener("mousemove", function (e) {
@@ -3938,6 +4005,916 @@
     });
   }
 
+  /* ------------------------------------------------------------
+     PORTFOLIO SHOWCASE: PROJECT FILTERS, ARES 1 TELEMETRY SIM,
+     MISSION CONTROL COMMAND PALETTE (⌘K) & EXECUTIVE DOSSIER MODAL
+     ------------------------------------------------------------ */
+  /* ------------------------------------------------------------
+     SIM CANVASES — one rAF per widget, and only while that canvas
+     is on screen in a visible tab. The transfer console and the
+     airbrake sandbox share this gate, so a widget the reader has
+     scrolled past costs nothing. Re-initialising a swapped page
+     stops every previous loop first, so nothing ticks against a
+     detached canvas.
+     ------------------------------------------------------------ */
+  var simStops = [];
+
+  function stopSimCanvases() {
+    simStops.forEach(function (fn) { try { fn(); } catch (err) { /* already gone */ } });
+    simStops = [];
+  }
+
+  function startSimCanvas(canvas, draw) {
+    if (!canvas || !draw) return;
+    var raf = 0, onScreen = true;
+
+    function frame(now) {
+      raf = 0;
+      if (!canvas.isConnected) return;            /* the SPA swap took the widget */
+      if (document.hidden || !onScreen) return;   /* resume from the events below */
+      draw(now);
+      if (!reducedMotion) raf = requestAnimationFrame(frame);
+    }
+
+    function kick() {
+      if (raf || reducedMotion) return;
+      if (!canvas.isConnected || document.hidden || !onScreen) return;
+      raf = requestAnimationFrame(frame);
+    }
+
+    function onVis() { if (!document.hidden) { draw(performance.now()); kick(); } }
+
+    var io = null;
+    if ("IntersectionObserver" in window) {
+      io = new IntersectionObserver(function (entries) {
+        var was = onScreen;
+        onScreen = entries[0].isIntersecting;
+        if (onScreen && !was) { draw(performance.now()); kick(); }
+      }, { rootMargin: "140px" });
+      io.observe(canvas);
+    }
+    document.addEventListener("visibilitychange", onVis);
+
+    /* paint once immediately — the first frame must not wait on the observer */
+    draw(performance.now());
+    kick();
+
+    simStops.push(function () {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      if (io) io.disconnect();
+      document.removeEventListener("visibilitychange", onVis);
+    });
+  }
+
+  function initWorkFilters() {
+    var chips = document.querySelectorAll(".work-chip");
+    var cards = document.querySelectorAll(".pcard");
+    if (!chips.length || !cards.length) return;
+    chips.forEach(function (chip) {
+      chip.addEventListener("click", function () {
+        var filter = chip.getAttribute("data-work-filter") || "all";
+        chips.forEach(function (c) {
+          var on = c === chip;
+          c.classList.toggle("is-on", on);
+          c.setAttribute("aria-selected", String(on));
+        });
+        var visible = 0;
+        cards.forEach(function (card) {
+          var cats = " " + (card.getAttribute("data-work-cat") || "") + " ";
+          var show = filter === "all" || cats.indexOf(" " + filter + " ") !== -1;
+          card.classList.toggle("is-hidden", !show);
+          if (show && canAnime && !reducedMotion) {
+            var idx = visible++;
+            try {
+              anime.animate(card, {
+                opacity: [0, 1],
+                translateY: [10, 0],
+                duration: 380,
+                delay: idx * 35,
+                ease: "out(3)",
+              });
+            } catch (err) {}
+          }
+        });
+        if (window.ScrollTrigger) ScrollTrigger.refresh();
+        if (window.__refreshCursor) window.__refreshCursor();
+      });
+    });
+  }
+
+  function initTrajectorySim() {
+    var canvas = document.getElementById("trajCanvas");
+    if (!canvas) return;
+    var ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    var faultBtn = document.getElementById("simFaultBtn");
+    var dvEl = document.getElementById("simDv");
+    var thrustEl = document.getElementById("simThrust");
+    var policyEl = document.getElementById("simPolicy");
+    var statusEl = document.getElementById("simStatus");
+
+    var faultActive = false;
+    var faultTime = 0;
+    var phase = 0;
+
+    if (faultBtn) {
+      faultBtn.addEventListener("click", function () {
+        faultActive = !faultActive;
+        faultTime = performance.now();
+        faultBtn.classList.toggle("is-fault", faultActive);
+        faultBtn.textContent = faultActive ? "Clear Thruster Fault ↺" : "Inject Thruster Fault ⚡";
+        if (dvEl) dvEl.textContent = faultActive ? "6.14 km/s (+0.46)" : "5.68 km/s";
+        if (thrustEl) {
+          thrustEl.textContent = faultActive ? "DEGRADED 62%" : "NOMINAL 100%";
+          thrustEl.style.color = faultActive ? "#ed6a5a" : "";
+        }
+        if (policyEl) {
+          policyEl.textContent = faultActive ? "IF-DETECT → PPO-REOPT" : "PPO-CONV";
+          policyEl.style.color = faultActive ? "#e3a458" : "";
+        }
+        /* the arc redraws in milliseconds; announce the state change in words */
+        if (statusEl) {
+          statusEl.textContent = faultActive
+            ? "Thruster fault injected. Thrust degraded to 62 percent and the transfer now needs 6.14 kilometres per second of delta-v. The Isolation Forest detected the actuator anomaly and the policy re-optimised the trajectory."
+            : "Fault cleared. Thrust back to nominal 100 percent and the nominal policy resumed a 5.68 kilometres per second transfer.";
+        }
+      });
+    }
+
+    function drawFrame(now) {
+      var w = canvas.width;
+      var h = canvas.height;
+      var cx = w * 0.48;
+      var cy = h * 0.52;
+
+      ctx.clearRect(0, 0, w, h);
+
+      /* subtle radar grid */
+      ctx.strokeStyle = "rgba(242, 231, 213, 0.06)";
+      ctx.lineWidth = 1;
+      for (var gx = 40; gx < w; gx += 46) {
+        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke();
+      }
+      for (var gy = 30; gy < h; gy += 46) {
+        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
+      }
+
+      /* Earth orbit (inner ellipse) & Mars orbit (outer ellipse) */
+      var rEarthX = 72, rEarthY = 44;
+      var rMarsX = 162, rMarsY = 94;
+
+      ctx.setLineDash([3, 5]);
+      ctx.strokeStyle = "rgba(107, 154, 196, 0.35)";
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rEarthX, rEarthY, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(217, 107, 67, 0.35)";
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rMarsX, rMarsY, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      /* Sun at center */
+      var sunGrad = ctx.createRadialGradient(cx, cy, 2, cx, cy, 18);
+      sunGrad.addColorStop(0, "#fffdf4");
+      sunGrad.addColorStop(0.4, "#e3a458");
+      sunGrad.addColorStop(1, "rgba(227, 164, 88, 0)");
+      ctx.fillStyle = sunGrad;
+      ctx.beginPath(); ctx.arc(cx, cy, 18, 0, Math.PI * 2); ctx.fill();
+
+      /* Nominal vs Fault-Reoptimized Spiral Transfer Arc */
+      var steps = 90;
+      if (faultActive) {
+        /* Draw original nominal ghost path */
+        ctx.setLineDash([2, 4]);
+        ctx.strokeStyle = "rgba(242, 231, 213, 0.2)";
+        ctx.beginPath();
+        for (var k = 0; k <= steps; k++) {
+          var u0 = k / steps;
+          var ang0 = Math.PI + u0 * Math.PI * 1.45;
+          var rx0 = rEarthX + (rMarsX - rEarthX) * Math.pow(u0, 0.92);
+          var ry0 = rEarthY + (rMarsY - rEarthY) * Math.pow(u0, 0.92);
+          var x0 = cx + Math.cos(ang0) * rx0;
+          var y0 = cy + Math.sin(ang0) * ry0;
+          if (k === 0) ctx.moveTo(x0, y0); else ctx.lineTo(x0, y0);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      /* Active PPO trajectory */
+      ctx.strokeStyle = faultActive ? "#ed6a5a" : "#e3a458";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      var shipX = cx, shipY = cy, shipAng = 0;
+      phase = ((now || 0) * 0.00022) % 1;
+      var shipStep = Math.floor(phase * steps);
+
+      for (var i = 0; i <= steps; i++) {
+        var u = i / steps;
+        var ang = Math.PI + u * Math.PI * (faultActive ? 1.62 : 1.45);
+        var bend = faultActive && u > 0.38 ? Math.sin((u - 0.38) * Math.PI * 1.6) * 14 : 0;
+        var rx = rEarthX + (rMarsX - rEarthX) * Math.pow(u, 0.92) + bend;
+        var ry = rEarthY + (rMarsY - rEarthY) * Math.pow(u, 0.92) - bend * 0.4;
+        var px = cx + Math.cos(ang) * rx;
+        var py = cy + Math.sin(ang) * ry;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        if (i === shipStep) {
+          shipX = px; shipY = py; shipAng = ang + Math.PI * 0.5;
+        }
+      }
+      ctx.stroke();
+
+      /* Departure Earth & Arrival Mars nodes */
+      var ex = cx - rEarthX, ey = cy;
+      ctx.fillStyle = "#6b9ac4";
+      ctx.beginPath(); ctx.arc(ex, ey, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(242, 231, 213, 0.7)";
+      ctx.font = "10px monospace";
+      ctx.fillText("EARTH", ex - 18, ey - 9);
+
+      var mAng = Math.PI + Math.PI * (faultActive ? 1.62 : 1.45);
+      var mx = cx + Math.cos(mAng) * rMarsX;
+      var my = cy + Math.sin(mAng) * rMarsY;
+      ctx.fillStyle = "#d96b43";
+      ctx.beginPath(); ctx.arc(mx, my, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(242, 231, 213, 0.85)";
+      ctx.fillText("MARS TARGET", mx + 9, my + 4);
+
+      /* Fault anomaly marker when faultActive */
+      if (faultActive) {
+        var fAng = Math.PI + 0.38 * Math.PI * 1.62;
+        var fx = cx + Math.cos(fAng) * (rEarthX + (rMarsX - rEarthX) * Math.pow(0.38, 0.92));
+        var fy = cy + Math.sin(fAng) * (rEarthY + (rMarsY - rEarthY) * Math.pow(0.38, 0.92));
+        ctx.strokeStyle = "#ed6a5a";
+        ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.arc(fx, fy, 8 + Math.sin((now - faultTime) * 0.008) * 3, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = "#ed6a5a";
+        ctx.fillText("IF: FAULT @ 4,190h", fx + 12, fy + 3);
+      }
+
+      /* Spacecraft marker & low-thrust ion plume */
+      ctx.save();
+      ctx.translate(shipX, shipY);
+      ctx.rotate(shipAng);
+      ctx.fillStyle = faultActive ? "#ed6a5a" : "#4ade80";
+      ctx.beginPath();
+      ctx.moveTo(6, 0);
+      ctx.lineTo(-5, -4);
+      ctx.lineTo(-3, 0);
+      ctx.lineTo(-5, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    startSimCanvas(canvas, drawFrame);
+  }
+
+  /* ------------------------------------------------------------
+     SYS-03 AIRBRAKE SANDBOX — the flight model the firmware flies.
+
+     Ascent integrator: gravity, exponential atmosphere, quadratic
+     drag with a brake-controlled drag multiplier, and a brake servo
+     with a real slew limit. The control law trims to the 800–820 ft
+     apogee band by comparing the predicted apogee under the CURRENT
+     brake setting against the target and nudging the brake.
+
+     Constants were tuned offline against that band and the browser
+     re-verifies them: calm and gusting flights both peak in band.
+     ------------------------------------------------------------ */
+  var AIRBRAKE = {
+    g: 32.174,        /* ft/s² */
+    k: 0.0006,        /* drag scale, ft⁻¹ */
+    gain: 11,         /* extra drag at full deployment */
+    thrust: 182,      /* gross burn acceleration, ft/s² */
+    burn: 1.8,        /* burn duration, s */
+    span: 40,         /* controller step, ft per full-authority nudge */
+    slew: 2.2,        /* brake servo rate, s⁻¹ */
+    target: 810,      /* trim point, ft */
+    band: [800, 820],
+    gustK: 0.55,      /* peak shear strength (fraction of drag removed) */
+    gustWidth: 0.85,  /* shear half-width, s */
+    gustMph: 32,      /* shear strength → displayed wind speed */
+    window: 7.2,      /* the brake can still trim until apogee */
+    replay: 2.5,      /* wall-clock speed-up of the ~20 s flight */
+    /* Integrator step. This is the same step the flight model was tuned at:
+       explicit Euler is step-size sensitive, and a coarser step trims ~14 ft
+       low against the band, so it must not be raised casually. */
+    sample: 1 / 240,
+    chartMax: 860,    /* altitude axis top, ft */
+    chartSpan: 24     /* time axis width, s */
+  };
+
+  function initAirbrakeSim() {
+    var canvas = document.getElementById("airbrakeCanvas");
+    if (!canvas) return;
+    var ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    var A = AIRBRAKE;
+    var gustBtn = document.getElementById("simGustBtn");
+    var apogeeEl = document.getElementById("abApogee");
+    var brakeEl = document.getElementById("abBrake");
+    var windEl = document.getElementById("abWind");
+    var statusEl = document.getElementById("abStatus");
+
+    var flight, trail, gustWanted = false, still = false, last = 0;
+    var wrote = { apogee: null, brake: null, wind: null };
+
+    /* The chart is unreadable to anyone who cannot see it, so every flight
+       reports its outcome once, in words, after the peak is settled. */
+    function announceFlight() {
+      if (!statusEl) return;
+      var peak = Math.round(flight.peak);
+      var inBand = flight.peak >= A.band[0] && flight.peak <= A.band[1];
+      var verdict = inBand ? "inside the 800 to 820 foot target band" :
+        flight.peak > A.band[1] ? "above the 800 to 820 foot target band" : "below the 800 to 820 foot target band";
+      var shear = flight.peakMph > 0 ? " The brake held trim through a " + flight.peakMph + " mile per hour shear." : "";
+      statusEl.textContent = "Flight complete. Apogee " + peak + " feet, " + verdict + "." + shear;
+    }
+
+    function windPhrase(mph) { return mph + " mile per hour shear reducing effective drag"; }
+
+    function reset(withGust) {
+      /* peakMph is a flight-record value, not the current fade: a shear that has
+         already decayed must still show on the trace and in the report. */
+      flight = { t: 0, h: 0, v: 0, brake: 0, peak: 0, peakT: 0, gustAt: -1, gustFade: 0, peakMph: 0, armed: !!withGust, announced: false };
+      trail = [[0, 0, 0]];
+      wrote.apogee = wrote.brake = wrote.wind = null;
+    }
+
+    /* one integrator step: physics, then the brake law */
+    function step(dt) {
+      var f = flight;
+      var burn = f.t < A.burn;
+      var rho = Math.exp(-f.h / 26000);
+      var factor = 1 + f.brake * A.gain;
+      if (f.gustFade > 0) factor *= Math.max(0.15, 1 - A.gustK * f.gustFade);
+      var drag = -A.k * factor * rho * f.v * Math.abs(f.v);
+      f.v += ((burn ? A.thrust - A.g : -A.g) + drag) * dt;
+      f.h += f.v * dt;
+      f.t += dt;
+      if (f.h > f.peak) { f.peak = f.h; f.peakT = f.t; }
+
+      if (!burn && f.v > 0) {
+        var gEff = A.g + Math.max(0, -drag);
+        var predicted = f.h + (f.v * f.v) / (2 * gEff);
+        var cmd = Math.max(0, Math.min(1, f.brake + (predicted - A.target) / A.span));
+        var cap = A.slew * dt;
+        f.brake = Math.max(0, Math.min(1, f.brake + Math.max(-cap, Math.min(cap, cmd - f.brake))));
+      }
+
+      if (f.gustAt >= 0) {
+        var gt = f.t - f.gustAt;
+        f.gustFade = gt > 0 ? Math.exp(-Math.pow((gt - A.gustWidth) / A.gustWidth, 2)) : 0;
+        var mph = Math.round(A.gustK * f.gustFade * A.gustMph);
+        if (mph > f.peakMph) f.peakMph = mph;
+      }
+      if (f.armed && f.t >= 2.4) { f.armed = false; f.gustAt = f.t; }
+    }
+
+    function sample() {
+      trail.push([flight.t, flight.h, flight.brake]);
+      if (trail.length > 760) trail.shift();
+    }
+
+    /* The animated path integrates on an accumulator at exactly the tuned step,
+       so the peak does not drift with the frame rate, and a stalled frame is
+       dropped rather than fast-forwarded through the trajectory. */
+    var carry = 0;
+    function advance(dtReal) {
+      var dt = A.sample;
+      carry += Math.min(0.25, dtReal) * A.replay;
+      var steps = Math.floor(carry / dt);
+      if (steps > 320) { steps = 320; carry = 0; }
+      carry -= steps * dt;
+      for (var i = 0; i < steps; i++) {
+        step(dt);
+        if (i % 8 === 0) sample();
+      }
+      /* a gust queued past the trim window carries into the next flight */
+      if ((flight.v < 0 && flight.h <= 0) || flight.t > 24) reset(flight.armed);
+    }
+
+    /* the reduced-motion path: integrate a whole flight at once and
+       hold that finished profile on screen, so the widget still says
+       something without a frame loop */
+    function freeze(withGust) {
+      reset(withGust);
+      for (var i = 0; i < 240 * 30; i++) {
+        step(A.sample);
+        if (i % 8 === 0) sample();
+        if (flight.v < 0 && flight.h <= 0) break;
+      }
+      still = true;
+    }
+
+    /* True for the rest of any flight that carries a shear. It deliberately
+       outlives the shear's fade: the wind readout is a flight record, so the
+       control that clears it must stay offered while the record shows it. */
+    function gustLive() { return flight.gustAt >= 0; }
+
+    function paint() {
+      var w = canvas.width, h = canvas.height;
+      var padL = 34, padR = 12, padT = 14, padB = 20;
+      var x0 = padL, x1 = w - padR, y0 = padT, y1 = h - padB;
+      var max = A.chartMax, span = A.chartSpan;
+      var X = function (t) { return x0 + (Math.min(t, span) / span) * (x1 - x0); };
+      var Y = function (alt) { return y1 - (Math.max(0, Math.min(max, alt)) / max) * (y1 - y0); };
+      var inBand = flight.peak >= A.band[0] && flight.peak <= A.band[1];
+
+      ctx.clearRect(0, 0, w, h);
+
+      /* target band — the whole point of the controller */
+      ctx.fillStyle = "rgba(74, 222, 128, 0.11)";
+      ctx.fillRect(x0, Y(A.band[1]), x1 - x0, Y(A.band[0]) - Y(A.band[1]));
+      ctx.strokeStyle = "rgba(74, 222, 128, 0.45)";
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x0, Y(A.band[0])); ctx.lineTo(x1, Y(A.band[0])); ctx.stroke();
+      ctx.fillStyle = "rgba(74, 222, 128, 0.75)";
+      ctx.font = "9px monospace";
+      ctx.fillText("BAND " + A.band[0] + "–" + A.band[1] + " FT", x0 + 5, Y(A.band[1]) + 10);
+
+      /* grid + altitude ticks */
+      ctx.strokeStyle = "rgba(242, 231, 213, 0.07)";
+      ctx.fillStyle = "rgba(242, 231, 213, 0.42)";
+      [0, 200, 400, 600, 800].forEach(function (alt) {
+        ctx.beginPath(); ctx.moveTo(x0, Y(alt)); ctx.lineTo(x1, Y(alt)); ctx.stroke();
+        ctx.fillText(String(alt), 6, Y(alt) + 3);
+      });
+      for (var t = 5; t < span; t += 5) {
+        ctx.beginPath(); ctx.moveTo(X(t), y0); ctx.lineTo(X(t), y1); ctx.stroke();
+      }
+      ctx.fillText("T+ SEC", x0, h - 6);
+      ctx.fillText("ALT FT", 6, y0 + 2);
+
+      /* brake deployment history, drawn behind the altitude profile */
+      var barTop = y1 - 3, barH = 16;
+      ctx.strokeStyle = "rgba(227, 164, 88, 0.55)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (var bi = 0; bi < trail.length; bi++) {
+        var bt = trail[bi];
+        var bx = X(bt[0]), by = barTop - bt[2] * barH;
+        if (bi === 0) ctx.moveTo(bx, by); else ctx.lineTo(bx, by);
+      }
+      ctx.stroke();
+      ctx.fillStyle = "rgba(227, 164, 88, 0.55)";
+      ctx.font = "8px monospace";
+      ctx.fillText("BRAKE", x0 + 4, barTop - barH - 2);
+
+      /* altitude trace */
+      ctx.strokeStyle = "#e3a458";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (var j = 0; j < trail.length; j++) {
+        var p = trail[j];
+        var px = X(p[0]), py = Y(p[1]);
+        if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+
+      /* shear window: stays on the trace after it decays, so a completed flight
+         (including the reduced-motion portrait) still reports it */
+      if (flight.gustAt >= 0) {
+        var gx = X(Math.max(0, flight.gustAt));
+        var gw = Math.max(8, X(flight.gustAt + A.gustWidth * 2) - gx);
+        var gg = ctx.createLinearGradient(gx, 0, gx + gw, 0);
+        gg.addColorStop(0, "rgba(107, 154, 196, 0)");
+        gg.addColorStop(0.5, "rgba(107, 154, 196, 0.24)");
+        gg.addColorStop(1, "rgba(107, 154, 196, 0)");
+        ctx.fillStyle = gg;
+        ctx.fillRect(gx, y0, gw, y1 - y0);
+        ctx.fillStyle = "#6b9ac4";
+        ctx.font = "9px monospace";
+        ctx.fillText("GUST " + (flight.peakMph || "—") + " MPH", gx + 3, y0 + 11);
+      }
+
+      /* apogee marker */
+      if (flight.peak > 0) {
+        var py2 = Y(flight.peak);
+        ctx.strokeStyle = inBand ? "rgba(74, 222, 128, 0.8)" : "rgba(237, 106, 90, 0.85)";
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath(); ctx.moveTo(x0, py2); ctx.lineTo(X(flight.peakT), py2); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = inBand ? "#4ade80" : "#ed6a5a";
+        ctx.fillText("APOGEE " + Math.round(flight.peak) + " FT", x0 + 5, py2 - 4);
+      }
+
+      /* brake deploy strip along the bottom */
+      var bw = (x1 - x0) * flight.brake;
+      ctx.fillStyle = "rgba(227, 164, 88, 0.35)";
+      ctx.fillRect(x0, y1 + 3, x1 - x0, 3);
+      ctx.fillStyle = "#e3a458";
+      ctx.fillRect(x0, y1 + 3, bw, 3);
+
+      /* the vehicle */
+      var vx = X(flight.t), vy = Y(flight.h);
+      ctx.save();
+      ctx.translate(vx, vy);
+      if (flight.t < A.burn) {
+        ctx.fillStyle = "rgba(255, 200, 120, 0.55)";
+        ctx.beginPath();
+        ctx.moveTo(-1.5, 3); ctx.lineTo(0, 12 + Math.random() * 6); ctx.lineTo(1.5, 3);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.fillStyle = inBand ? "#4ade80" : "#f2e7d5";
+      ctx.beginPath();
+      ctx.moveTo(0, -6); ctx.lineTo(4, 4); ctx.lineTo(-4, 4);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+
+    function syncTelemetry() {
+      var inBand = flight.peak >= A.band[0] && flight.peak <= A.band[1];
+      var over = flight.peak > A.band[1];
+      var apogee = flight.t < 1.2 ? "—" : Math.round(flight.peak) + " ft" + (flight.peak > 0 && inBand ? " ✓" : "");
+      var brake = Math.round(flight.brake * 100) + "%";
+      var wind = flight.peakMph > 0 ? flight.peakMph + " mph" : flight.armed ? "arming" : "calm";
+      if (apogeeEl && wrote.apogee !== apogee) {
+        wrote.apogee = apogee;
+        apogeeEl.textContent = apogee;
+        apogeeEl.className = flight.peak > 0 ? (inBand ? "is-band" : over ? "is-over" : "") : "";
+      }
+      if (brakeEl && wrote.brake !== brake) { wrote.brake = brake; brakeEl.textContent = brake; }
+      if (windEl && wrote.wind !== wind) { wrote.wind = wind; windEl.textContent = wind; }
+    }
+
+    function render(now) {
+      if (reducedMotion) {
+        if (!still) freeze(gustWanted);
+      } else {
+        var dtReal = (!last || now - last > 120) ? 1 / 60 : (now - last) / 1000;
+        last = now;
+        advance(dtReal);
+      }
+      paint();
+      syncTelemetry();
+      syncGustButton();
+      /* report once, on the descending leg, when the peak cannot change any more */
+      if (!still && !flight.announced && flight.peak > 0 && flight.v < 0 && flight.h < flight.peak - 6) {
+        flight.announced = true;
+        announceFlight();
+      }
+    }
+
+    /* One button, three honest states: nothing queued, a shear queued for the
+       next flight, or a shear flying now (which is the only state that can be
+       cleared). Under reduced motion the portrait is recomputed instead, so the
+       request itself is the state. */
+    function syncGustButton() {
+      if (!gustBtn) return;
+      var armed = flight.armed, live = gustLive();
+      var on = reducedMotion ? gustWanted : (armed || live);
+      var label;
+      if (reducedMotion) label = gustWanted ? "Clear Wind Gust ↺" : "Inject Wind Gust 💨";
+      else if (armed) label = "Gust armed — next flight ↺";
+      else if (live) label = "Clear Wind Gust ↺";
+      else label = "Inject Wind Gust 💨";
+      if (gustBtn.textContent !== label) gustBtn.textContent = label;
+      gustBtn.classList.toggle("is-fault", !!on);
+      gustBtn.setAttribute("aria-pressed", String(!!on));
+    }
+
+    if (gustBtn) {
+      gustBtn.addEventListener("click", function () {
+        var live = gustLive();
+        if (reducedMotion) {
+          gustWanted = !(gustWanted || live);
+          still = false;
+          render(performance.now());
+          if (statusEl) {
+            statusEl.textContent = gustWanted
+              ? "Wind shear applied to the flight portrait. " + windPhrase(A.gustMph) + "."
+              : "Wind shear cleared. Calm air.";
+          }
+          return;
+        }
+        if (live) {                    /* clear an active shear */
+          flight.gustAt = -1;
+          flight.gustFade = 0;
+          flight.peakMph = 0;
+          flight.armed = false;
+          if (statusEl) statusEl.textContent = "Wind shear cleared. Calm air for the rest of this flight.";
+        } else if (flight.armed) {     /* cancel a queued shear */
+          flight.armed = false;
+          if (statusEl) statusEl.textContent = "Queued wind shear cancelled. The next flight flies in calm air.";
+        } else if (flight.t < 2.0 || flight.t > A.window) {
+          /* outside the window the brake can no longer move the peak, so the
+             shear is queued for the next flight instead of pretending a late
+             gust still counts */
+          flight.armed = true;
+          if (statusEl) statusEl.textContent = "Wind shear queued. It applies 2.4 seconds into the next flight, while the brake can still trim the apogee.";
+        } else {
+          flight.gustAt = flight.t;
+          if (statusEl) statusEl.textContent = "Wind shear injected mid-flight: " + windPhrase(A.gustMph) + ". The airbrakes are trimming the apogee.";
+        }
+        syncGustButton();
+      });
+    }
+
+    reset(false);
+    startSimCanvas(canvas, render);
+  }
+
+  function initGlobalChrome() {
+    /* 1. Inject Nav Tools (CV Dossier & ⌘K buttons) into every page's header */
+    var navEl = document.getElementById("nav");
+    var toggleEl = document.getElementById("navToggle");
+    if (navEl && !document.getElementById("navTools")) {
+      var tools = document.createElement("div");
+      tools.id = "navTools";
+      tools.className = "nav__tools";
+      tools.innerHTML =
+        '<button type="button" class="nav__cv-btn" data-open-dossier data-cursor-label="DOSSIER" title="Open Executive Engineering Dossier">◈ <span>Dossier</span></button>' +
+        '<button type="button" class="nav__cmd-btn" data-open-cmd data-cursor-label="CMD PALETTE" title="Open Mission Control Command Palette (⌘K)"><span>Command</span> <kbd>⌘K</kbd></button>';
+      if (toggleEl) navEl.insertBefore(tools, toggleEl);
+      else navEl.appendChild(tools);
+    }
+
+    /* 2. Build Mission Control Command Palette (⌘K) Modal */
+    if (!document.getElementById("bwCmdModal")) {
+      var cmdBackdrop = document.createElement("div");
+      cmdBackdrop.id = "bwCmdModal";
+      cmdBackdrop.className = "bw-modal-backdrop";
+      cmdBackdrop.setAttribute("data-lenis-prevent", "");
+      cmdBackdrop.setAttribute("role", "dialog");
+      cmdBackdrop.setAttribute("aria-modal", "true");
+      cmdBackdrop.setAttribute("aria-label", "Mission Control Command Palette");
+      cmdBackdrop.innerHTML = [
+        '<div class="bw-cmd">',
+          '<div class="bw-cmd__head">',
+            '<span class="bw-cmd__prompt">BW // CMD &gt;</span>',
+            '<input type="search" class="bw-cmd__input" id="bwCmdInput" autocomplete="off" spellcheck="false" placeholder="Jump to any planet, flagship system, research paper, or action..." aria-label="Command palette search" />',
+            '<button type="button" class="bw-cmd__esc" data-close-modal data-cursor-label="CLOSE">ESC</button>',
+          '</div>',
+          '<div class="bw-cmd__list" id="bwCmdList" role="listbox" data-lenis-prevent></div>',
+          '<div class="bw-cmd__foot">',
+            '<span>↑↓ NAVIGATE · ENTER EXECUTE · ESC CLOSE</span>',
+            '<span>HOUSTON MISSION CONTROL</span>',
+          '</div>',
+        '</div>'
+      ].join("");
+      document.body.appendChild(cmdBackdrop);
+    }
+
+    /* 3. Build Executive Engineering Dossier (Resume / CV) Modal */
+    if (!document.getElementById("bwDossierModal")) {
+      var dosBackdrop = document.createElement("div");
+      dosBackdrop.id = "bwDossierModal";
+      dosBackdrop.className = "bw-modal-backdrop";
+      dosBackdrop.setAttribute("data-lenis-prevent", "");
+      dosBackdrop.setAttribute("role", "dialog");
+      dosBackdrop.setAttribute("aria-modal", "true");
+      dosBackdrop.setAttribute("aria-label", "Benjamin Wu Executive Engineering Dossier");
+      dosBackdrop.innerHTML = [
+        '<div class="bw-dossier">',
+          '<div class="bw-dossier__head">',
+            '<div class="bw-dossier__title">',
+              '<b>Benjamin Xianming Wu — Engineering Dossier</b>',
+              '<span>Carnegie Vanguard HS · Class of 2028 · Houston, TX · Astronautical Engineering</span>',
+            '</div>',
+            '<div class="bw-dossier__actions">',
+              '<a class="pcard__btn" href="https://wub796.github.io/research" target="_blank" rel="noopener" data-cursor-label="ARES 1 CONSOLE">Ares 1 Console ↗</a>',
+              '<a class="pcard__btn" href="https://github.com/wub796" target="_blank" rel="noopener" data-cursor-label="GITHUB">GitHub ↗</a>',
+              '<button type="button" class="pcard__btn pcard__btn--primary" id="bwPrintDossier" data-cursor-label="PRINT PDF">Print / Save PDF ⎙</button>',
+              '<button type="button" class="pcard__btn" data-close-modal data-cursor-label="CLOSE">Close ✕</button>',
+            '</div>',
+          '</div>',
+          '<div class="bw-dossier__body" data-lenis-prevent>',
+            '<div class="bw-dossier__grid">',
+              '<div class="bw-dossier__sec">',
+                '<h4>01 // Academic Telemetry</h4>',
+                '<ul class="bw-dossier__list">',
+                  '<li><strong>School:</strong> Carnegie Vanguard High School (HISD 100% Vanguard Magnet)</li>',
+                  '<li><strong>GPA &amp; Rigor:</strong> 4.75 / 5.0 Weighted · 3.9 / 4.0 Unweighted · 15 AP Courses</li>',
+                  '<li><strong>Completed APs (7):</strong> Calculus BC, Physics 1, World History, Human Geography, Biology, CSP, Seminar</li>',
+                  '<li><strong>Junior Year APs (6):</strong> Physics C: Mechanics, Chemistry, Computer Science A, English Lang, US History, Research</li>',
+                  '<li><strong>External Math:</strong> Linear Algebra &amp; Multivariable Calculus + Differential Equations (HCC / UT Outreach)</li>',
+                  '<li><strong>Distinctions:</strong> AP Scholar with Distinction · Certiport IT Specialist in Artificial Intelligence</li>',
+                '</ul>',
+              '</div>',
+              '<div class="bw-dossier__sec">',
+                '<h4>02 // Aerospace &amp; Leadership</h4>',
+                '<ul class="bw-dossier__list">',
+                  '<li><strong>NASA Texas Aerospace Scholars (2026–27):</strong> Selected for Johnson Space Center Launch Pad</li>',
+                  '<li><strong>Space Center University (Feb 2026):</strong> 1st Place Overall · Rocket Engineering, Mars Rover, Thermal Tile &amp; Cryo Shields</li>',
+                  '<li><strong>U.S. Naval Sea Cadet Corps:</strong> Houston Division — Seaman (E-3), completed Petty Officer 1st Class coursework</li>',
+                  '<li><strong>EMERGE Fellowship:</strong> Cohort Leader · Selective national college-prep cohort</li>',
+                  '<li><strong>Schollective Nonprofit:</strong> Co-Founder &amp; Lead Full-Stack Platform Architect (Conrad Challenge)</li>',
+                  '<li><strong>Athletics &amp; Service:</strong> HVA 16 White-Yari &amp; CVHS Varsity Volleyball · ARC Certified YMCA Lifeguard</li>',
+                '</ul>',
+              '</div>',
+              '<div class="bw-dossier__sec">',
+                '<h4>03 // Flagship Engineering &amp; Research</h4>',
+                '<ul class="bw-dossier__list">',
+                  '<li><strong>Ares 1 Trajectory Console:</strong> 11,040-hr Earth–Mars low-thrust transfer simulator with PPO RL &amp; Isolation Forest fault detection (<a href="https://wub796.github.io/research" target="_blank" rel="noopener">wub796.github.io/research</a>)</li>',
+                  '<li><strong>Spacecraft Trajectory Research:</strong> First-author manuscript in preparation for <em>Journal of Emerging Investigators (JEI)</em></li>',
+                  '<li><strong>TinyML Flight Computer &amp; Airbrakes:</strong> 50 Hz Arduino Nano 33 BLE Sense avionics logger + active airbrake apogee control (RocketPy + PPO)</li>',
+                  '<li><strong>GridEvac AI:</strong> 3D CesiumJS + Dijkstra flood/blackout emergency routing (Congressional App Challenge)</li>',
+                '</ul>',
+              '</div>',
+              '<div class="bw-dossier__sec">',
+                '<h4>04 // Technical Stack &amp; Target Horizons</h4>',
+                '<ul class="bw-dossier__list">',
+                  '<li><strong>Languages:</strong> Python, C++ (Embedded), Java, JavaScript / TypeScript, SQL, HTML/CSS, LaTeX</li>',
+                  '<li><strong>ML &amp; Astrodynamics:</strong> PyTorch, Stable-Baselines3 (PPO), Skyfield, RocketPy 6-DOF, Scikit-Learn, TinyML</li>',
+                  '<li><strong>Hardware &amp; Web:</strong> Arduino BLE Sense, MPU-6050, BMP280, PCB Layout, Three.js/WebGL, CesiumJS, Next.js 15, Neon</li>',
+                  '<li><strong>Target Programs:</strong> MIT · Stanford · Caltech · Princeton · Cornell · Georgia Tech · Purdue · UT Austin · TAMU · CU Boulder</li>',
+                '</ul>',
+              '</div>',
+            '</div>',
+          '</div>',
+        '</div>'
+      ].join("");
+      document.body.appendChild(dosBackdrop);
+    }
+
+    var cmdModal = document.getElementById("bwCmdModal");
+    var dosModal = document.getElementById("bwDossierModal");
+    var cmdInput = document.getElementById("bwCmdInput");
+    var cmdList = document.getElementById("bwCmdList");
+    var printBtn = document.getElementById("bwPrintDossier");
+    var activeCmdIdx = 0;
+
+    var COMMANDS = [
+      { badge: "SOL", title: "00 · System Overview & Flagship Work", sub: "Return to Sol — projects, telemetry sim, 9-planet map", href: "index.html" },
+      { badge: "RESUME", title: "Open Executive Engineering Dossier", sub: "2-page condensed CV · print or save as PDF", action: "dossier" },
+      { badge: "LIVE ↗", title: "Launch Ares 1 Trajectory Console", sub: "wub796.github.io/research — 3D Earth–Mars PPO simulator", ext: "https://wub796.github.io/research" },
+      { badge: "CODE ↗", title: "Open GitHub Profile (@wub796)", sub: "Source repositories, avionics firmware & research code", ext: "https://github.com/wub796" },
+      { badge: "01", title: "01 · Mission — North Star & Operation Liftoff", sub: "Target horizon, 8-phase roadmap, non-negotiable rules", href: "mission.html" },
+      { badge: "02", title: "02 · Studies — 4.75 GPA & 15 AP Trajectory", sub: "Carnegie Vanguard HS coursework, external Calculus & Physics C", href: "studies.html" },
+      { badge: "03", title: "03 · College — 14-University Aerospace List", sub: "MIT, Stanford, Caltech, Georgia Tech, Purdue, UT Austin", href: "college.html" },
+      { badge: "04", title: "04 · Applications — Testing & Essay Strategy", sub: "SAT/PSAT timeline, letters of rec, financial aid & scholarships", href: "applications.html" },
+      { badge: "05", title: "05 · Extracurriculars — NASA, Sea Cadets & Research", sub: "10 orbital vessels: JSC Launch Pad, Space Center U 1st, Ares 1", href: "extracurriculars.html" },
+      { badge: "06", title: "06 · Schedule — School Year & Summer Operations", sub: "06:00 wake to 22:00 shutdown · live Central Time row tracker", href: "schedule.html" },
+      { badge: "07", title: "07 · Meal Plan — 3,050 kcal Nutrition Architecture", sub: "160g protein target, 7-day rotation, training-fuel alignment", href: "meal.html" },
+      { badge: "08", title: "08 · Training — Gym & Home PPL Split", sub: "6-day push/pull/legs hypertrophy & g-force conditioning", href: "training.html" },
+      { badge: "09", title: "09 · Deadlines — 65 STEM Programs & Live Countdowns", sub: "Interactive filter dock, search & applied checklist", href: "deadlines.html" },
+    ];
+
+    var filteredCmds = COMMANDS.slice();
+
+    function renderCmdList() {
+      if (!cmdList) return;
+      var q = ((cmdInput && cmdInput.value) || "").trim().toLowerCase();
+      filteredCmds = COMMANDS.filter(function (c) {
+        return !q || (c.title + " " + c.sub + " " + c.badge).toLowerCase().indexOf(q) !== -1;
+      });
+      if (activeCmdIdx >= filteredCmds.length) activeCmdIdx = 0;
+      cmdList.innerHTML = "";
+      var activeEl = null;
+      filteredCmds.forEach(function (c, idx) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "bw-cmd__item" + (idx === activeCmdIdx ? " is-active" : "");
+        btn.setAttribute("role", "option");
+        btn.setAttribute("aria-selected", String(idx === activeCmdIdx));
+        btn.dataset.cursorLabel = c.title.replace(/^\d+\s*·\s*/, "");
+        btn.innerHTML =
+          '<span class="bw-cmd__item-left">' +
+            '<span class="bw-cmd__badge">' + c.badge + '</span>' +
+            '<span class="bw-cmd__title">' + c.title + '</span>' +
+          '</span>' +
+          '<span class="bw-cmd__sub">' + c.sub + '</span>';
+        btn.addEventListener("mouseenter", function () {
+          activeCmdIdx = idx;
+          Array.prototype.forEach.call(cmdList.children, function (el, k) {
+            var isAct = k === activeCmdIdx;
+            el.classList.toggle("is-active", isAct);
+            el.setAttribute("aria-selected", String(isAct));
+          });
+        });
+        btn.addEventListener("click", function () { executeCmd(c); });
+        if (idx === activeCmdIdx) activeEl = btn;
+        cmdList.appendChild(btn);
+      });
+      if (activeEl && activeEl.scrollIntoView) {
+        activeEl.scrollIntoView({ block: "nearest" });
+      }
+      if (window.__refreshCursor) window.__refreshCursor();
+    }
+
+    function closeAllModals() {
+      var wasOpen = (cmdModal && cmdModal.classList.contains("is-open")) || (dosModal && dosModal.classList.contains("is-open"));
+      if (cmdModal) cmdModal.classList.remove("is-open");
+      if (dosModal) dosModal.classList.remove("is-open");
+      if (wasOpen && lenis && !document.documentElement.classList.contains("orb-open")) {
+        lenis.start();
+      }
+      if (window.__refreshCursor) window.__refreshCursor();
+    }
+
+    function openCmdModal() {
+      closeAllModals();
+      if (!cmdModal) return;
+      cmdModal.classList.add("is-open");
+      if (lenis) lenis.stop();
+      if (cmdInput) {
+        cmdInput.value = "";
+        activeCmdIdx = 0;
+        renderCmdList();
+        setTimeout(function () { cmdInput.focus(); }, 40);
+      }
+      if (window.__refreshCursor) window.__refreshCursor();
+    }
+
+    function openDossierModal() {
+      closeAllModals();
+      if (!dosModal) return;
+      dosModal.classList.add("is-open");
+      if (lenis) lenis.stop();
+      if (canAnime && !reducedMotion) {
+        var secs = dosModal.querySelectorAll(".bw-dossier__sec");
+        if (secs.length) {
+          try {
+            anime.animate(secs, {
+              opacity: [0, 1],
+              translateY: [10, 0],
+              duration: 340,
+              delay: anime.stagger(40),
+              ease: "out(3)",
+            });
+          } catch (err) {}
+        }
+      }
+      if (window.__refreshCursor) window.__refreshCursor();
+    }
+
+    function executeCmd(c) {
+      if (!c) return;
+      closeAllModals();
+      if (c.action === "dossier") {
+        openDossierModal();
+      } else if (c.ext) {
+        window.open(c.ext, "_blank", "noopener");
+      } else if (c.href) {
+        navigateSpa(c.href, true);
+      }
+    }
+
+    if (cmdInput) {
+      cmdInput.addEventListener("input", function () {
+        activeCmdIdx = 0;
+        renderCmdList();
+      });
+    }
+
+    if (printBtn) {
+      printBtn.addEventListener("click", function () {
+        window.print();
+      });
+    }
+
+    document.addEventListener("click", function (e) {
+      var openCmd = e.target.closest && e.target.closest("[data-open-cmd]");
+      if (openCmd) { e.preventDefault(); openCmdModal(); return; }
+      var openDos = e.target.closest && e.target.closest("[data-open-dossier]");
+      if (openDos) { e.preventDefault(); openDossierModal(); return; }
+      var closeBtn = e.target.closest && e.target.closest("[data-close-modal]");
+      if (closeBtn || e.target === cmdModal || e.target === dosModal) {
+        closeAllModals();
+      }
+    });
+
+    document.addEventListener("keydown", function (e) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (cmdModal && cmdModal.classList.contains("is-open")) closeAllModals();
+        else openCmdModal();
+        return;
+      }
+      if (cmdModal && cmdModal.classList.contains("is-open")) {
+        if (e.key === "Escape") { e.preventDefault(); closeAllModals(); return; }
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          if (filteredCmds.length) activeCmdIdx = (activeCmdIdx + 1) % filteredCmds.length;
+          renderCmdList();
+          return;
+        }
+        if (e.key === "ArrowUp") {
+          e.preventDefault();
+          if (filteredCmds.length) activeCmdIdx = (activeCmdIdx - 1 + filteredCmds.length) % filteredCmds.length;
+          renderCmdList();
+          return;
+        }
+        if (e.key === "Enter" && filteredCmds[activeCmdIdx]) {
+          e.preventDefault();
+          executeCmd(filteredCmds[activeCmdIdx]);
+          return;
+        }
+      } else if (dosModal && dosModal.classList.contains("is-open")) {
+        if (e.key === "Escape") { e.preventDefault(); closeAllModals(); }
+      }
+    });
+  }
+
+  initGlobalChrome();
+
   function initPageFeatures() {
     initParallax();
     updateParallax();
@@ -3945,6 +4922,10 @@
     initBackgroundBlur();
     initHoustonClock();
     initDockSync();
+    initWorkFilters();
+    stopSimCanvases();
+    initTrajectorySim();
+    initAirbrakeSim();
     initScheduleToggle();
     initTrainingToggle();
     initDeadlines();
