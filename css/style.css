@@ -1196,17 +1196,20 @@ body[data-planet="deadlines"] .planet__num{background:var(--dark);color:#fff;bor
   flex-shrink:0;display:inline-block;
 }
 .rail__node b{
-  position:relative;z-index:2;
+  position:absolute;left:calc(100% + .6rem);top:50%;z-index:2;
   font-family:var(--f-mono);font-size:.56rem;font-weight:600;letter-spacing:.14em;color:var(--text);white-space:nowrap;
-  opacity:0;transform:translateX(-6px);
+  opacity:0;transform:translate(-6px,-50%);
   padding:3px 7px;border-radius:6px;background:var(--bg);
   border:1px solid var(--line-strong);box-shadow:0 4px 12px rgba(0,0,0,.14);
   transition:opacity .25s var(--ease),transform .25s var(--ease);
   pointer-events:none;
 }
+/* Keep the visible label connected to the dot so the pointer can cross the
+   gap without the label disappearing; the bridge is part of the same link. */
+.rail__node b::before{content:"";position:absolute;right:100%;top:-6px;bottom:-6px;width:.65rem;}
 .rail__node:hover,.rail__node:focus{opacity:1;transform:translateX(2px)}
 .rail__node:hover i,.rail__node:focus i{transform:scale(1.25);border-color:var(--accent)}
-.rail__node:hover b,.rail__node:focus b,.rail__node:focus-visible b{opacity:1;transform:none}
+.rail__node:hover b,.rail__node:focus b,.rail__node:focus-visible b{opacity:1;transform:translate(0,-50%);pointer-events:auto}
 .rail__node.is-cur,.rail__node.is-active{opacity:1}
 .rail__node.is-cur i,.rail__node.is-active i{
   background:var(--accent);border-color:var(--accent);

@@ -16,7 +16,7 @@ const wait = async expression => { for (let i = 0; i < 100; i++) { if (await eva
 async function click(selector) { const pos = await evaluate(`(()=>{const n=document.querySelector(${JSON.stringify(selector)});if(!n)throw Error('missing ${selector}');const r=n.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`); await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...pos }); await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...pos, button: 'left', clickCount: 1 }); await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...pos, button: 'left', clickCount: 1 }); }
 async function key(key, code = key) { const codes = { Escape: 27, Enter: 13, Tab: 9, ArrowLeft: 37, ArrowRight: 39, Home: 36, End: 35, ArrowDown: 40, ArrowUp: 38 }; const params = { key, code, windowsVirtualKeyCode: codes[key] || 0, ...(key === 'Enter' ? { text: '\r' } : {}) }; await send('Input.dispatchKeyEvent', { type: 'keyDown', ...params }); await send('Input.dispatchKeyEvent', { type: 'keyUp', ...params }); }
 async function shot(name) { const s = await send('Page.captureScreenshot', { format: 'png' }); await fs.writeFile(new URL(name + '.png', output), Buffer.from(s.data, 'base64')); }
-await send('Page.enable'); await send('Page.bringToFront'); await send('Runtime.enable'); await send('Network.enable'); await send('Performance.enable');
+await send('Page.enable'); await send('Page.bringToFront'); await send('Runtime.enable'); await send('Network.enable'); await send('Network.setCacheDisabled', { cacheDisabled: true }); await send('Performance.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
 // Capture the fully initialized stacked document just before the classic orbit script.
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__orbAudit={tasks:[]};new PerformanceObserver(l=>l.getEntries().forEach(e=>window.__orbAudit.tasks.push({start:e.startTime,duration:e.duration}))).observe({type:'longtask',buffered:true});document.addEventListener('bw:page-ready',()=>{const wrap=document.querySelector('section.sec--page>.wrap');if(wrap)window.__sourceAudit=[...wrap.querySelectorAll('table,ul,ol,.row,.kpi,.prog__card')].map(node=>({node,parent:node.parentNode,next:node.nextSibling}));});` });
@@ -31,6 +31,45 @@ try {
   const info = await evaluate(`(()=>{const a=[...document.querySelectorAll('.orb__body')];return {page:document.body.dataset.planet,count:a.length,nodes:document.querySelectorAll('#orbitLayer *').length,artNodes:a.map(b=>b.querySelector('svg').querySelectorAll('*').length),bounds:a.map(b=>{const r=b.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,name:b.getAttribute('aria-label')}}),scene:window.__scene3d||null,anchor:window.__getOrbitAnchor?.()||null,rail:[...document.querySelectorAll('.rail__node b')].map(n=>n.textContent.trim()).join('|')}})()`);
   if (info.rail !== railExpected) { report.failures.push(page + ' rail labels: ' + info.rail); console.error(report.failures.at(-1)); }
   await evaluate(`window.__beforePayloads=[...document.querySelector('section.sec--page>.wrap').querySelectorAll('table,ul,ol,.dl-card,.row,.kpi,.prog__card')];window.__beforeOrder=window.__beforePayloads.map(n=>n.outerHTML);`);
+  info.hitTest = await evaluate(`(() => {
+    const vw=innerWidth, vh=innerHeight;
+    return [...document.querySelectorAll('.orb__body')].map((b,i) => {
+      const r=b.getBoundingClientRect(), inside=r.x>=0&&r.y>=0&&r.x<=vw&&r.y<=vh;
+      const hit=inside?document.elementFromPoint(r.x+r.width/2,r.y+r.height/2):null;
+      return {i,label:b.getAttribute('aria-label'),inside,ok:!inside||b.contains(hit),hit:hit?hit.className:null};
+    });
+  })()`);
+  const blocked = info.hitTest.filter((b) => !b.ok);
+  if (blocked.length) {
+    const message = page + ' body centers blocked: ' + blocked.map((b) => (b.i + 1) + ' (' + b.label + ') by ' + b.hit).join(', ');
+    report.failures.push(message);
+    console.error(message);
+  }
+  info.railHitTest = await evaluate(`(() => {
+    return [...document.querySelectorAll('.rail__node')].map((link, i) => {
+      const dot = link.querySelector('i').getBoundingClientRect();
+      const x = dot.x + dot.width / 2, y = dot.y + dot.height / 2;
+      const hits = (px, py) => link.contains(document.elementFromPoint(px, py));
+      const probes = [
+        ['left', dot.x - 4, y],
+        ['right', dot.x + dot.width + 4, y],
+        ['top', x, dot.y - 4],
+        ['bottom', x, dot.y + dot.height + 4],
+      ];
+      return {
+        i,
+        label: link.querySelector('b')?.textContent.trim(),
+        center: hits(x, y),
+        leaks: probes.filter(([, px, py]) => hits(px, py)).map(([side]) => side),
+      };
+    });
+  })()`);
+  const leakingRail = info.railHitTest.filter((node) => !node.center || node.leaks.length);
+  if (leakingRail.length) {
+    const message = page + ' rail hit area: ' + leakingRail.map((node) => (node.i + 1) + ' (' + node.label + ') center:' + node.center + ' leaks:' + (node.leaks.join('/') || 'none')).join(', ');
+    report.failures.push(message);
+    console.error(message);
+  }
   await shot(page + '-closed');
   info.opened = [];
   for (let i = 0; i < info.count; i++) {
