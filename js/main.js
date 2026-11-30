@@ -1848,6 +1848,9 @@
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 
   var EXIT_MS = reducedMotion ? 0 : 300;
+  var RECORD_JUMP_SWAP_MS = 300;
+  var RECORD_JUMP_REVEAL_MS = 500;
+  var recordJumpEl = null, recordJumpTimer = 0;
   var navBusy = false;
   var pendingNav = null;
 
@@ -1855,7 +1858,63 @@
     return new Promise(function (resolve) { setTimeout(resolve, ms); });
   }
 
-  function navigateSpa(href, pushState) {
+  function recordJumpLabel(slug) {
+    var label = document.querySelector('.rail__node[data-planet="' + slug + '"] b');
+    return label ? label.textContent.trim() : slug.charAt(0).toUpperCase() + slug.slice(1);
+  }
+
+  function ensureRecordJump() {
+    if (!recordJumpEl) {
+      recordJumpEl = document.createElement("div");
+      recordJumpEl.id = "recordJump";
+      recordJumpEl.className = "record-jump";
+      recordJumpEl.setAttribute("aria-hidden", "true");
+      recordJumpEl.innerHTML =
+        '<span class="record-jump__aperture"></span>' +
+        '<span class="record-jump__hud">' +
+          '<span class="record-jump__kicker">ORBITAL RECORD // CAPTURE</span>' +
+          '<strong class="record-jump__title"></strong>' +
+          '<span class="record-jump__status">TRAJECTORY LOCKED · RESOLVING FILE</span>' +
+        '</span>';
+      document.body.appendChild(recordJumpEl);
+    }
+    return recordJumpEl;
+  }
+
+  function startRecordJump(origin, slug) {
+    if (reducedMotion) return false;
+    var el = ensureRecordJump();
+    var x = origin && isFinite(origin.x) ? origin.x : innerWidth / 2;
+    var y = origin && isFinite(origin.y) ? origin.y : innerHeight / 2;
+    var r = origin && isFinite(origin.r) ? origin.r : 24;
+    clearTimeout(recordJumpTimer);
+    el.style.setProperty("--rj-x", x + "px");
+    el.style.setProperty("--rj-y", y + "px");
+    el.style.setProperty("--rj-r", Math.max(16, Math.min(r, innerHeight * .35)) + "px");
+    el.querySelector(".record-jump__title").textContent = recordJumpLabel(slug);
+    el.querySelector(".record-jump__status").textContent = "TRAJECTORY LOCKED · RESOLVING FILE";
+    el.classList.remove("is-on", "is-revealing", "is-covered");
+    void el.offsetWidth;
+    el.classList.add("is-on");
+    return true;
+  }
+
+  function finishRecordJump() {
+    if (!recordJumpEl || !recordJumpEl.classList.contains("is-on")) return;
+    recordJumpEl.querySelector(".record-jump__status").textContent = "RECORD ADMITTED · OPENING";
+    recordJumpEl.classList.add("is-revealing");
+    recordJumpTimer = setTimeout(function () {
+      recordJumpEl.classList.remove("is-on", "is-revealing", "is-covered");
+    }, 560);
+  }
+
+  function cancelRecordJump() {
+    clearTimeout(recordJumpTimer);
+    if (!recordJumpEl) return;
+    recordJumpEl.classList.remove("is-on", "is-revealing", "is-covered");
+  }
+
+  function navigateSpa(href, pushState, origin) {
     if (!href) return;
     var targetSlug = hrefToSlug(href);
 
@@ -1871,6 +1930,7 @@
       return;
     }
     navBusy = true;
+    var capture = currentPlanet === "sol" && targetSlug !== "sol" && startRecordJump(origin, targetSlug);
 
     /* 1. the camera leaves for the destination planet immediately */
     if (window.__flyToPlanet) window.__flyToPlanet(targetSlug);
@@ -1884,12 +1944,16 @@
 
     /* 3. swap once the exit has finished AND the HTML is in hand */
     var targetHash = href.indexOf("#") !== -1 ? "#" + href.split("#").slice(1).join("#") : "";
-    Promise.all([fetchPage(href.split("#")[0] || "index.html"), wait(EXIT_MS)])
+    Promise.all([fetchPage(href.split("#")[0] || "index.html"), wait(capture ? RECORD_JUMP_SWAP_MS : EXIT_MS)])
       .then(function (res) {
         var doc = new DOMParser().parseFromString(res[0], "text/html");
         var newMain = doc.getElementById("top");
         if (!newMain || !mainEl) throw new Error("no main");
 
+        if (capture) {
+          recordJumpEl.classList.add("is-covered");
+          recordJumpTimer = setTimeout(finishRecordJump, Math.max(0, RECORD_JUMP_REVEAL_MS - RECORD_JUMP_SWAP_MS));
+        }
         document.dispatchEvent(new CustomEvent("bw:page-leave"));
         mainEl.innerHTML = newMain.innerHTML;
         document.title = doc.title;
@@ -1917,6 +1981,7 @@
         mainEl.classList.remove("is-arriving");
       })
       .catch(function () {
+        if (capture) cancelRecordJump();
         window.location.href = href;
       })
       .then(function () {
@@ -1929,9 +1994,9 @@
       });
   }
 
-  window.__warpToPlanet = function (slug) {
+  window.__warpToPlanet = function (slug, origin) {
     if (!slug) return;
-    navigateSpa(slug === "sol" ? "index.html" : slug + ".html", true);
+    navigateSpa(slug === "sol" ? "index.html" : slug + ".html", true, origin);
   };
 
   document.addEventListener("click", function (e) {
@@ -1941,7 +2006,9 @@
       var orbHash = link.getAttribute("data-orb-hash") || "";
       if (href && href !== "#" && (href.indexOf(".html") !== -1 || href === "index.html" || href === "/")) {
         e.preventDefault();
-        navigateSpa(href + orbHash, true);
+        var rect = link.getBoundingClientRect();
+        var origin = { x: e.clientX || rect.left + rect.width / 2, y: e.clientY || rect.top + rect.height / 2, r: Math.max(16, Math.min(rect.width, rect.height) / 2) };
+        navigateSpa(href + orbHash, true, origin);
         return;
       }
     }

@@ -15,14 +15,16 @@ const check=(name,pass,detail)=>{report.checks.push({name,pass:!!pass,detail});i
 const nav=async page=>{const url=`http://127.0.0.1:8000/${page}.html?arrival=${Date.now()}`;await send('Page.navigate',{url});await wait(`location.href===${JSON.stringify(url)}&&document.readyState==='complete'&&window.__scene3d?.ok===true&&document.body.dataset.planet===${JSON.stringify(page === 'index' ? 'sol' : page)}`);};
 const click=async selector=>{const p=await ev(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})()`);await send('Input.dispatchMouseEvent',{type:'mousePressed',...p,button:'left',clickCount:1});await send('Input.dispatchMouseEvent',{type:'mouseReleased',...p,button:'left',clickCount:1});};
 const sample=()=>ev(`(()=>{const l=document.querySelector('#orbitLayer'),a=window.__getOrbitAnchor?.();return {planet:document.body.dataset.planet,anchor:a,layer:!!l,inert:l?.inert,opacity:l?Number(getComputedStyle(l).opacity):0,launch:document.documentElement.classList.contains('orb-intro'),scale:l?.querySelector('.orb__slot')?.style.transform,scene:window.__scene3d}})()`);
-const flight=async page=>{
+const flight=async (page,{cold=false,capture=false}={})=>{
  await click(`.rail__node[href="${page}.html"]`);
- const rows=[];const start=Date.now();
- while(Date.now()-start<9500){const s=await sample();rows.push(s);if(s.planet===page&&s.layer&&!s.inert&&s.opacity>.99&&s.scene.arrival===1)break;await sleep(60);}
+   const rows=[];const start=Date.now();
+  while(Date.now()-start<9500){const s=await sample();rows.push(s);if(s.planet===page&&s.layer&&!s.inert&&s.opacity>.99&&s.scene.arrival===1)break;await sleep(60);}
  report.flights.push({page,rows});
  const current=rows.filter(r=>r.planet===page&&r.layer),shown=current.filter(r=>r.opacity>.01);
  check(page+' flight never reveals ships ahead of their own planet',shown.length>0&&shown.every(r=>r.anchor?.slug===page&&r.anchor?.visible===true),{samples:current.length,shown:shown.length});
- check(page+' flight holds ships back during the camera approach',current.some(r=>r.inert&&r.opacity===0));
+ // The cold Sol landing opens directly at the destination; there is no camera
+ // flight to hide. The visibility check above still gates every ship on it.
+ if(!cold&&!capture) check(page+' flight holds ships back during the camera approach',current.some(r=>r.inert&&r.opacity===0));
  check(page+' arrival uses existing orbits, not launch keyframes',current.every(r=>!r.launch));
  check(page+' flight settles and exposes controls',current.at(-1)?.opacity>.99&&current.at(-1)?.inert===false&&current.at(-1)?.scene.arrival===1);
 };
@@ -36,9 +38,11 @@ try{
  check('Initial dock commit stays hidden until the scene exists',await ev(`window.__preSceneDock?.inert===true&&window.__preSceneDock?.opacity==='0'`));
  await flight('studies');await flight('college');await flight('mission');
  await click('.rail__node[href="index.html"]');await wait(`document.body.dataset.planet==='sol'&&!document.querySelector('#orbitLayer')`);await sleep(4000);
- await flight('mission');
+ await flight('mission', { cold: true });
  // Cold Sol has no dock script: the router lazy-loads it on the first click.
- await nav('index');await flight('studies');
+ // Sol→record now uses the planet-origin capture overlay: it covers the
+ // camera approach even when the lazily mounted dock lands after arrival.
+ await nav('index');await flight('studies', { capture: true });
  const png=await send('Page.captureScreenshot',{format:'png'});await fs.writeFile(new URL('../reports/orbit/diag/arrival-settled.png',import.meta.url),Buffer.from(png.data,'base64'));
  await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});
  await nav('studies');await wait(`!document.querySelector('#orbitLayer').inert`);

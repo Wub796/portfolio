@@ -758,7 +758,7 @@ try {
       return;
     }
     focusSlug = null;
-    if (window.__warpToPlanet) window.__warpToPlanet(hit.slug);
+    if (window.__warpToPlanet) window.__warpToPlanet(hit.slug, hit);
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && focusSlug) focusSlug = null;
@@ -772,7 +772,9 @@ try {
     requestAnimationFrame(loop);
     if (document.hidden) return;
     noteFrame(now);
-    const dt = Math.min(0.05, clock.getDelta());
+    /* The camera flight is wall-clock; capped dt is only for stable integration. */
+    const elapsed = clock.getDelta();
+    const dt = Math.min(0.05, elapsed);
     simT += dt * 0.7;
     spin.yaw += (spin.targetYaw - spin.yaw) * (1 - Math.exp(-dt * 11));
     spin.pitch += (spin.targetPitch - spin.pitch) * (1 - Math.exp(-dt * 11));
@@ -793,7 +795,7 @@ try {
 
     /* arrival tween: smooth slowed-down orbital arc trajectory */
     if (fromSlug && arr < 1) {
-      arr = Math.min(1, arr + dt / FLY);
+      arr = Math.min(1, arr + elapsed / FLY);
       toFrame = frameOf(currentSlug, simT);
       const e = easeQuint(arr);
       const arcHeight = Math.sin(e * Math.PI) * 3.4;

@@ -226,6 +226,9 @@ try {
     }
     check('The HUD names the planet under the cursor', /WARP/.test(hud), hud);
     await clickAt(pick);
+    await sleep(120);
+    const capture = await ev(`(()=>{const j=document.getElementById('recordJump');if(!j)return {on:false};return {on:j.classList.contains('is-on'),title:j.querySelector('.record-jump__title').textContent,x:parseFloat(j.style.getPropertyValue('--rj-x')),y:parseFloat(j.style.getPropertyValue('--rj-y'))};})()`);
+    check('The Sol jump opens a planet-origin record capture', capture.on && capture.title.includes(pick.num) && Math.hypot(capture.x - pick.x, capture.y - pick.y) < pick.r, capture);
     await wait(`document.body.dataset.planet===${JSON.stringify(pick.slug)}`, 90);
     const landed = await ev(`({planet:document.body.dataset.planet,path:location.pathname,nav:!!document.querySelector('.nav'),tools:getComputedStyle(document.getElementById('navTools')).display})`);
     check('A real planet click lands on that planet page', landed.planet === pick.slug && landed.path.endsWith('/' + pick.slug + '.html'), landed);
