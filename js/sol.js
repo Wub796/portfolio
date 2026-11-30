@@ -188,6 +188,9 @@ function initField(stage, cleanups) {
     (palette.getPropertyValue("--accent") || "#a26833").trim(),
     "#fffaf0",
   ];
+  /* The glyph ink stays in the warm palette but drops the cream tone, so the
+     name reads as dark brown stipple instead of dissolving into the hero. */
+  const inks = [colors[0], "#7f3b2d", "#4a2a1a"];
   const nameText = heading.textContent.replace(/\s+/g, " ").trim() || "BENJAMIN WU";
 
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -271,7 +274,7 @@ function initField(stage, cleanups) {
     const roll = seed % 100;
     const kind = roll < 2 ? 3 : roll < 5 ? 2 : roll < 13 ? 1 : 0;
     const color = kind === 3 ? (seed % 3 === 0 ? 2 : 1) : seed % 17 === 0 ? 1 : seed % 31 === 0 ? 2 : 0;
-    const size = kind === 3 ? 3.4 + (seed % 17) / 5 : kind === 2 ? 2.2 + (seed % 9) / 5 : kind === 1 ? 1.8 : 1 + (seed % 7) / 8;
+    const size = kind === 3 ? 3.4 + (seed % 17) / 5 : kind === 2 ? 2.2 + (seed % 9) / 5 : kind === 1 ? 2.1 : 1.4 + (seed % 7) / 7;
     return {
       hx: point.x,
       hy: point.y,
@@ -448,7 +451,7 @@ function initField(stage, cleanups) {
     }
     ctx.globalAlpha = 0.95;
     for (let color = 0; color < 3; color++) {
-      ctx.fillStyle = colors[color];
+      ctx.fillStyle = inks[color];
       ctx.fill(paths[color]);
     }
     ctx.globalAlpha = 0.98;
