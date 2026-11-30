@@ -11,6 +11,7 @@
    ============================================================ */
 import * as THREE from "three";
 import { createPlanetTexture, createTerrainTexture, createRingTexture } from "./planet-textures.js";
+import { createTwinkleStars } from "./twinkle-stars.js";
 
 try {
   const canvas = document.getElementById("scene3d");
@@ -190,6 +191,10 @@ try {
   starShell(coarse ? 200 : 600, 14, 44, 0.26, 0.5);
   starShell(coarse ? 100 : 300, 5, 18, 0.15, 0.35);
   starShell(coarse ? 260 : 720, 26, 90, 0.18, 0.45);
+
+  const twinkle = createTwinkleStars({
+    scene, color: STAR, map: glowTex, coarse, dpr: renderer.getPixelRatio(),
+  });
 
   const dust = (() => {
     const count = coarse ? 260 : 760;
@@ -900,6 +905,7 @@ try {
       s.mat.size = s.size * (1 + Math.min(1.5, Math.abs(vel) * 0.5));
     });
     dust.pts.rotation.y += dt * 0.0016;
+    twinkle.update(simT, renderer.getPixelRatio());
     belts.forEach((belt, i) => { belt.rotation.y += dt * (i ? 0.0025 : 0.0055); });
     placeComet(dt);
 
@@ -934,6 +940,7 @@ try {
         s.mat.opacity = s.opacity * (0.4 + 0.1 * themeK);
       });
       dust.mat.color.lerpColors(THEME.starLight, THEME.starDark, themeK);
+      twinkle.tint.lerpColors(THEME.starLight, THEME.starDark, themeK);
       pathMats.forEach((m) => m.color.lerpColors(THEME.pathLight, THEME.pathDark, themeK));
       Object.keys(bodies).forEach((k) => {
         bodies[k].core.material.emissive.setHex(bodies[k].cfg.c).multiplyScalar(0.08 + 0.24 * themeK);
