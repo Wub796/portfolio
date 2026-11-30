@@ -21,13 +21,15 @@ await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, de
 // Capture the fully initialized stacked document just before the classic orbit script.
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__orbAudit={tasks:[]};new PerformanceObserver(l=>l.getEntries().forEach(e=>window.__orbAudit.tasks.push({start:e.startTime,duration:e.duration}))).observe({type:'longtask',buffered:true});document.addEventListener('bw:page-ready',()=>{const wrap=document.querySelector('section.sec--page>.wrap');if(wrap)window.__sourceAudit=[...wrap.querySelectorAll('table,ul,ol,.row,.kpi,.prog__card')].map(node=>({node,parent:node.parentNode,next:node.nextSibling}));});` });
 const pages = ['mission','studies','college','applications','extracurriculars','schedule','meal','training','deadlines'];
+const railExpected = 'SOL|01 · Mission|02 · Studies|03 · College|04 · Applications|05 · Extracurriculars|06 · Schedule|07 · Meal|08 · Training|09 · Deadlines';
 const report = { at: new Date().toISOString(), environment: 'Headless Chrome, 1440×1000; real CDP pointer/keyboard input; debugging port ' + port, pages: [], failures: [] };
 try {
  for (const page of pages) {
   const fromErrors = errors.length;
   await send('Page.navigate', { url: 'http://127.0.0.1:8000/' + page + '.html' });
   await wait(`document.documentElement.classList.contains('orb-ready')`); await pause(1800);
-  const info = await evaluate(`(()=>{const a=[...document.querySelectorAll('.orb__body')];return {page:document.body.dataset.planet,count:a.length,nodes:document.querySelectorAll('#orbitLayer *').length,artNodes:a.map(b=>b.querySelector('svg').querySelectorAll('*').length),bounds:a.map(b=>{const r=b.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,name:b.getAttribute('aria-label')}}),scene:window.__scene3d||null,anchor:window.__getOrbitAnchor?.()||null}})()`);
+  const info = await evaluate(`(()=>{const a=[...document.querySelectorAll('.orb__body')];return {page:document.body.dataset.planet,count:a.length,nodes:document.querySelectorAll('#orbitLayer *').length,artNodes:a.map(b=>b.querySelector('svg').querySelectorAll('*').length),bounds:a.map(b=>{const r=b.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,name:b.getAttribute('aria-label')}}),scene:window.__scene3d||null,anchor:window.__getOrbitAnchor?.()||null,rail:[...document.querySelectorAll('.rail__node b')].map(n=>n.textContent.trim()).join('|')}})()`);
+  if (info.rail !== railExpected) { report.failures.push(page + ' rail labels: ' + info.rail); console.error(report.failures.at(-1)); }
   await evaluate(`window.__beforePayloads=[...document.querySelector('section.sec--page>.wrap').querySelectorAll('table,ul,ol,.dl-card,.row,.kpi,.prog__card')];window.__beforeOrder=window.__beforePayloads.map(n=>n.outerHTML);`);
   await shot(page + '-closed');
   info.opened = [];
