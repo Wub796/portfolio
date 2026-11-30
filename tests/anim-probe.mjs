@@ -9,7 +9,9 @@
         down with it instead of lingering behind a folded panel?
      4. Below 760px, does the panel slide as a bottom sheet?
    Usage: node tests/anim-probe.mjs [page]   (needs :8000 + debug port)  */
+import { closeSiteTabs, closeTab } from './chrome-tabs.mjs';
 const port = process.env.ORBIT_CHROME_PORT || '9227';
+await closeSiteTabs(port);
 const base = 'http://127.0.0.1:8000';
 const page = process.argv[2] || 'mission';
 
@@ -203,5 +205,5 @@ try {
   if (failures.length) { console.error('Animation assertions failed:', failures.map(([label]) => label)); process.exitCode = 1; }
 } finally {
   try { ws.close(); } catch (_) {}
-  await fetch(`http://127.0.0.1:${port}/json/close/${t.id}`).catch(() => {});
+  await closeTab(port, t.id);
 }

@@ -9,8 +9,11 @@
    a page defect, so it must not be mistaken for one.
 
    Usage: node tests/audit-runtime.mjs   (needs :8000 server + a debug port)  */
+import { closeSiteTabs } from './chrome-tabs.mjs';
+
 const port = process.env.ORBIT_CHROME_PORT || '9227';
 const base = 'http://127.0.0.1:8000';
+await closeSiteTabs(port);
 const PAGE_BUDGET = Number(process.env.AUDIT_PAGE_BUDGET || 45000);
 
 const listTargets = async () => (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).filter((x) => x.type === 'page');

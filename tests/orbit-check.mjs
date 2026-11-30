@@ -1,9 +1,11 @@
 /* Run against an isolated Chrome --remote-debugging-port=9227 and http.server:8000.
    No npm modules: Node's built-in fetch/WebSocket drive real browser input. */
 import fs from 'node:fs/promises';
+import { closeSiteTabs, closeTab } from './chrome-tabs.mjs';
 const port = process.env.ORBIT_CHROME_PORT || '9227';
 const output = new URL(port === '9227' ? '../reports/orbit/' : '../reports/orbit/webgl/', import.meta.url);
 await fs.mkdir(output, { recursive: true });
+await closeSiteTabs(port);
 const target = await (await fetch('http://127.0.0.1:' + port + '/json/new?about:blank', { method: 'PUT' })).json();
 const ws = new WebSocket(target.webSocketDebuggerUrl);
 await new Promise(r => ws.addEventListener('open', r, { once: true }));
@@ -114,4 +116,5 @@ try {
 } catch (e) { report.failures.push(e.message); console.error(e); }
 await fs.writeFile(new URL('verification.json', output), JSON.stringify(report,null,2));
 ws.close();
+await closeTab(port, target.id);
 if (report.failures.length) process.exitCode=1;

@@ -1,6 +1,8 @@
 /* Node built-ins only. Requires the static server :8000 and isolated Chrome :9227. */
 import fs from 'node:fs/promises';
+import { closeSiteTabs, closeTab } from './chrome-tabs.mjs';
 const port = process.env.ORBIT_CHROME_PORT || '9227';
+await closeSiteTabs(port);
 const target = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
 const ws = new WebSocket(target.webSocketDebuggerUrl);
 await new Promise((resolve, reject) => { ws.addEventListener('open', resolve, { once: true }); ws.addEventListener('error', reject, { once: true }); });
@@ -160,7 +162,7 @@ try {
 } catch (e) { report.failures.push(e.message); console.error(e); }
 finally {
   await fs.writeFile(new URL('../reports/orbit/motion-refinements.json', import.meta.url), JSON.stringify(report, null, 2));
-  ws.close(); await fetch(`http://127.0.0.1:${port}/json/close/${target.id}`).catch(() => {});
+  ws.close(); await closeTab(port, target.id);
 }
 console.log(JSON.stringify(report.measurements, null, 2));
 if (report.failures.length) process.exitCode = 1;

@@ -16,9 +16,11 @@
 
    Usage: node tests/a11y-mobile.mjs                                        */
 import fs from 'node:fs/promises';
+import { closeSiteTabs, closeTab } from './chrome-tabs.mjs';
 
 const port = process.env.A11Y_CHROME_PORT || process.env.ORBIT_CHROME_PORT || '9227';
 const base = 'http://127.0.0.1:8000';
+await closeSiteTabs(port);
 const output = new URL('../reports/a11y/', import.meta.url);
 await fs.mkdir(output, { recursive: true });
 
@@ -329,4 +331,5 @@ await fs.writeFile(new URL('verification.json', output), JSON.stringify(report, 
 console.log('\n' + JSON.stringify(report.measurements));
 console.log(report.failures.length ? `FAIL: ${report.failures.length} check(s)` : 'OK: all accessibility and touch checks passed');
 ws.close();
+await closeTab(port, target.id);
 if (report.failures.length) process.exitCode = 1;
