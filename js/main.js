@@ -1848,9 +1848,7 @@
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 
   var EXIT_MS = reducedMotion ? 0 : 300;
-  var RECORD_JUMP_SWAP_MS = 300;
-  var RECORD_JUMP_REVEAL_MS = 500;
-  var recordJumpEl = null, recordJumpTimer = 0;
+  var recordJumpEl = null, recordJumpTimer = 0, recordJumpCover = null;
   var navBusy = false;
   var pendingNav = null;
 
@@ -1893,9 +1891,15 @@
     el.style.setProperty("--rj-r", Math.max(16, Math.min(r, innerHeight * .35)) + "px");
     el.querySelector(".record-jump__title").textContent = recordJumpLabel(slug);
     el.querySelector(".record-jump__status").textContent = "TRAJECTORY LOCKED · RESOLVING FILE";
-    el.classList.remove("is-on", "is-revealing", "is-covered");
+    el.classList.remove("is-on", "is-revealing");
     void el.offsetWidth;
     el.classList.add("is-on");
+    recordJumpCover = new Promise(function (resolve) {
+      var aperture = el.querySelector(".record-jump__aperture");
+      aperture.addEventListener("animationend", function (event) {
+        if (event.animationName === "record-aperture") resolve();
+      }, { once: true });
+    });
     return true;
   }
 
@@ -1904,14 +1908,28 @@
     recordJumpEl.querySelector(".record-jump__status").textContent = "RECORD ADMITTED · OPENING";
     recordJumpEl.classList.add("is-revealing");
     recordJumpTimer = setTimeout(function () {
-      recordJumpEl.classList.remove("is-on", "is-revealing", "is-covered");
+      recordJumpEl.classList.remove("is-on", "is-revealing");
     }, 560);
   }
 
   function cancelRecordJump() {
     clearTimeout(recordJumpTimer);
     if (!recordJumpEl) return;
-    recordJumpEl.classList.remove("is-on", "is-revealing", "is-covered");
+    recordJumpEl.classList.remove("is-on", "is-revealing");
+  }
+
+  function waitForOrbit() {
+    if (window.__orbitDock) return Promise.resolve();
+    var script = document.getElementById("orbitLoader");
+    return new Promise(function (resolve) {
+      if (window.__orbitDock) return resolve();
+      if (script) {
+        script.addEventListener("load", resolve, { once: true });
+        script.addEventListener("error", resolve, { once: true });
+      } else {
+        document.addEventListener("bw:orbit", resolve, { once: true });
+      }
+    });
   }
 
   function navigateSpa(href, pushState, origin) {
@@ -1932,8 +1950,9 @@
     navBusy = true;
     var capture = currentPlanet === "sol" && targetSlug !== "sol" && startRecordJump(origin, targetSlug);
 
-    /* 1. the camera leaves for the destination planet immediately */
-    if (window.__flyToPlanet) window.__flyToPlanet(targetSlug);
+    /* 1. a normal route leaves immediately; the capture route keeps the
+       overlay up until the destination dock exists, then launches */
+    if (!capture && window.__flyToPlanet) window.__flyToPlanet(targetSlug);
 
     /* 2. old content lifts away while the destination HTML loads */
     var mainEl = document.getElementById("top");
@@ -1944,16 +1963,12 @@
 
     /* 3. swap once the exit has finished AND the HTML is in hand */
     var targetHash = href.indexOf("#") !== -1 ? "#" + href.split("#").slice(1).join("#") : "";
-    Promise.all([fetchPage(href.split("#")[0] || "index.html"), wait(capture ? RECORD_JUMP_SWAP_MS : EXIT_MS)])
+    Promise.all([fetchPage(href.split("#")[0] || "index.html"), capture ? recordJumpCover : wait(EXIT_MS)])
       .then(function (res) {
         var doc = new DOMParser().parseFromString(res[0], "text/html");
         var newMain = doc.getElementById("top");
         if (!newMain || !mainEl) throw new Error("no main");
 
-        if (capture) {
-          recordJumpEl.classList.add("is-covered");
-          recordJumpTimer = setTimeout(finishRecordJump, Math.max(0, RECORD_JUMP_REVEAL_MS - RECORD_JUMP_SWAP_MS));
-        }
         document.dispatchEvent(new CustomEvent("bw:page-leave"));
         mainEl.innerHTML = newMain.innerHTML;
         document.title = doc.title;
@@ -1979,6 +1994,12 @@
         mainEl.classList.remove("is-leaving");
         void mainEl.offsetHeight;
         mainEl.classList.remove("is-arriving");
+        if (capture) {
+          waitForOrbit().then(function () {
+            if (window.__flyToPlanet) window.__flyToPlanet(targetSlug);
+            finishRecordJump();
+          });
+        }
       })
       .catch(function () {
         if (capture) cancelRecordJump();

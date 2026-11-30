@@ -1098,7 +1098,6 @@ html.is-world .far-portal { display: none; }
   pointer-events: auto; will-change: clip-path;
 }
 .record-jump.is-on { display: block; }
-.record-jump.is-covered { background: #2a1a12; pointer-events: none; }
 .record-jump__aperture {
   position: absolute; inset: 0;
   background:
