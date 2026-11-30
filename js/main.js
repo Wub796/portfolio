@@ -1848,7 +1848,7 @@
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 
   var EXIT_MS = reducedMotion ? 0 : 300;
-  var recordJumpEl = null, recordJumpTimer = 0, recordJumpCover = null;
+  var recordJumpEl = null, recordJumpTimer = 0;
   var navBusy = false;
   var pendingNav = null;
 
@@ -1880,7 +1880,7 @@
   }
 
   function startRecordJump(origin, slug) {
-    if (reducedMotion) return false;
+    if (reducedMotion) return null;
     var el = ensureRecordJump();
     var x = origin && isFinite(origin.x) ? origin.x : innerWidth / 2;
     var y = origin && isFinite(origin.y) ? origin.y : innerHeight / 2;
@@ -1894,13 +1894,9 @@
     el.classList.remove("is-on", "is-revealing");
     void el.offsetWidth;
     el.classList.add("is-on");
-    recordJumpCover = new Promise(function (resolve) {
-      var aperture = el.querySelector(".record-jump__aperture");
-      aperture.addEventListener("animationend", function (event) {
-        if (event.animationName === "record-aperture") resolve();
-      }, { once: true });
-    });
-    return true;
+    var aperture = el.querySelector(".record-jump__aperture");
+    var cover = aperture.getAnimations().find(function (a) { return a.animationName === "record-aperture"; });
+    return cover ? cover.finished.catch(function () {}) : Promise.resolve();
   }
 
   function finishRecordJump() {
@@ -1919,16 +1915,11 @@
   }
 
   function waitForOrbit() {
-    if (window.__orbitDock) return Promise.resolve();
     var script = document.getElementById("orbitLoader");
+    if (window.__orbitDock || !script) return Promise.resolve();
     return new Promise(function (resolve) {
-      if (window.__orbitDock) return resolve();
-      if (script) {
-        script.addEventListener("load", resolve, { once: true });
-        script.addEventListener("error", resolve, { once: true });
-      } else {
-        document.addEventListener("bw:orbit", resolve, { once: true });
-      }
+      script.addEventListener("load", resolve, { once: true });
+      script.addEventListener("error", resolve, { once: true });
     });
   }
 
@@ -1948,7 +1939,8 @@
       return;
     }
     navBusy = true;
-    var capture = currentPlanet === "sol" && targetSlug !== "sol" && startRecordJump(origin, targetSlug);
+    var cover = currentPlanet === "sol" && targetSlug !== "sol" ? startRecordJump(origin, targetSlug) : null;
+    var capture = !!cover;
 
     /* 1. a normal route leaves immediately; the capture route keeps the
        overlay up until the destination dock exists, then launches */
@@ -1963,7 +1955,7 @@
 
     /* 3. swap once the exit has finished AND the HTML is in hand */
     var targetHash = href.indexOf("#") !== -1 ? "#" + href.split("#").slice(1).join("#") : "";
-    Promise.all([fetchPage(href.split("#")[0] || "index.html"), capture ? recordJumpCover : wait(EXIT_MS)])
+    Promise.all([fetchPage(href.split("#")[0] || "index.html"), capture ? cover : wait(EXIT_MS)])
       .then(function (res) {
         var doc = new DOMParser().parseFromString(res[0], "text/html");
         var newMain = doc.getElementById("top");
@@ -4900,6 +4892,10 @@
       if (!document.querySelector('link[href="css/orbit.css"]')) document.head.appendChild(orbitStyle);
       var orbitScript = document.createElement("script");
       orbitScript.id = "orbitLoader"; orbitScript.src = "js/orbit.js";
+      /* A set loader is either in flight or usable; a dead one is removed so
+         the next arrival retries instead of waiting on a spent element. */
+      orbitScript.addEventListener("error", function () { orbitScript.remove(); });
+      orbitScript.addEventListener("load", function () { if (!window.__orbitDock) orbitScript.remove(); });
       document.body.appendChild(orbitScript);
     }
   }
