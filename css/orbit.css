@@ -4,7 +4,7 @@ html:not(.orb-ready) body:not([data-planet="sol"]) .sec--page :is(.reveal,.casca
 html:not(.orb-ready) body:not([data-planet="sol"]) .sec--page .reveal :is(.sec__title,.manifesto){letter-spacing:normal}
 html.orb-ready .sec--page{padding:0;border:0;min-height:100dvh}
 html.orb-ready .orb__stage{position:relative;height:100dvh;min-height:620px;pointer-events:none}
-html.orb-ready .orb__core{position:absolute;top:94px;left:max(100px,calc((100vw - 1100px)/2));pointer-events:auto;display:grid;gap:8px;text-align:left;transform:translate3d(0,calc(var(--orb-scroll,0)*-26px),0);opacity:calc(1 - var(--orb-scroll,0)*.7);transition:opacity .2s;border:0;background:none;color:var(--text);padding:0;max-width:75vw}
+html.orb-ready .orb__core{position:absolute;top:56px;left:max(100px,calc((100vw - 1100px)/2));pointer-events:auto;display:grid;gap:8px;text-align:left;transform:translate3d(0,calc(var(--orb-scroll,0)*-26px),0);opacity:calc(1 - var(--orb-scroll,0)*.7);transition:opacity .2s;border:0;background:none;color:var(--text);padding:0;max-width:75vw}
 html.orb-ready .orb__eyebrow,html.orb-ready .orb__hint,html.orb-ready .orb__coordinates{font:11px/1.6 var(--f-mono);letter-spacing:.12em;text-transform:uppercase}
 html.orb-ready .orb__eyebrow{color:var(--accent)}
 html.orb-ready .orb__page{font:500 clamp(26px,3.3vw,48px)/1 var(--f-display);letter-spacing:-.03em;text-transform:uppercase}
@@ -145,7 +145,7 @@ html.orb-ready.orb-open .orb__slot:has([data-state="transit"],[data-state="closi
 html.orb-ready [data-state="closing"]{pointer-events:none}
 html.orb-ready [data-state="closing"] .orb__drift{animation:none}
 html.orb-ready .orb__panel:not(.orb__switching) .orb__content>*{animation:orb-payload .24s var(--ease)}
-html.orb-ready .orb__coordinates::after{content:' / DRAG TO ROTATE';display:none}
+html.orb-ready .orb__coordinates::after{content:' / DRAG TO ROTATE';display:inline}
 @keyframes orb-payload{from{transform:translate3d(0,8px,0);opacity:.5}to{transform:translate3d(0,0,0);opacity:1}}
 html.orb-ready.orb-open .orb__body{pointer-events:none}
 html.orb-ready:is(.orb-open,.orb-hidden) .orb__layer *,html.orb-ready.orb-hidden .orb__panel *{animation-play-state:paused!important}
@@ -175,10 +175,10 @@ html.orb-ready .orb__tools .dl-dock__hint{display:none}
    the middle of the viewport on its way up from the bottom edge. */
 @keyframes orb-sheet-in{from{transform:translate3d(0,100%,0);opacity:.35}to{transform:translate3d(0,0,0);opacity:1}}
 @keyframes orb-sheet-out{from{transform:translate3d(0,var(--orb-sheet-offset,0px),0);opacity:1}to{transform:translate3d(0,100%,0);opacity:0}}
-@media(max-width:1100px) and (min-width:761px){html.orb-ready .orb__core{top:130px}html.orb-ready .orb__body{--orb-art:64px;--orb-plate:150px;height:124px;top:-62px}}
+@media(max-width:1100px) and (min-width:761px){html.orb-ready .orb__core{top:96px}html.orb-ready .orb__body{--orb-art:64px;--orb-plate:150px;height:124px;top:-62px}}
 @media(max-width:760px){
  html.orb-ready .orb__stage{min-height:650px}
- html.orb-ready .orb__core{top:112px;left:24px;max-width:90vw}
+ html.orb-ready .orb__core{top:72px;left:24px;max-width:90vw}
  html.orb-ready .orb__page{font-size:29px}
  html.orb-ready .orb__hint{max-width:240px}
  html.orb-ready .orb__body{--orb-art:58px;--orb-plate:134px;height:116px;top:-54px}
@@ -199,7 +199,6 @@ html.orb-ready .orb__tools .dl-dock__hint{display:none}
  html.orb-ready .orb__content .step .row__val,html.orb-ready .orb__content .ecard>.tag{grid-column:2}
  html.orb-ready .orb__footer{padding:8px 12px max(8px,env(safe-area-inset-bottom))}
  html.orb-ready .orb__traces{left:0;top:0;width:1px;height:1px}
- html.orb-ready .orb__coordinates::after{display:inline}
 }
 @media(max-width:480px){html.orb-ready .orb__panel{height:100dvh;max-height:100dvh;border:0}html.orb-ready .orb__panel[data-state="open"]{animation:none}html.orb-ready .orb__content .tbl{font-size:12px}html.orb-ready .orb__content .tbl td{padding:8px 5px}html.orb-ready .orb__content .kpis{grid-template-columns:1fr 1fr}html.orb-ready .orb__content .kpi{padding:12px}}
 /* The descendant wildcards alone left two elements animating under reduced

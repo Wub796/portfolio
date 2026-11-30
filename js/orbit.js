@@ -551,7 +551,7 @@
             var visibleBodies = bodies.filter(function (b) { return b.button.tabIndex === 0; });
             if (!e.shiftKey && document.activeElement === core && visibleBodies.length) { e.preventDefault(); visibleBodies[0].button.focus(); return; }
             if (e.shiftKey && visibleBodies.length && document.activeElement === visibleBodies[0].button) { e.preventDefault(); core.focus(); return; }
-            if (!e.shiftKey && visibleBodies.length && document.activeElement === visibleBodies[visibleBodies.length - 1].button) { var ground = document.querySelector('.foot__nav a'); if (ground) { e.preventDefault(); ground.focus(); } return; }
+            if (!e.shiftKey && visibleBodies.length && document.activeElement === visibleBodies[visibleBodies.length - 1].button) { var ground = document.querySelector('.foot__sol a'); if (ground) { e.preventDefault(); ground.focus(); } return; }
           }
           if (dock && ['/', 'ArrowDown', 'ArrowUp', 'j', 'k', 'x', 'End'].includes(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
           if (e.key === 'Home') { e.preventDefault(); e.stopImmediatePropagation(); core.focus(); }

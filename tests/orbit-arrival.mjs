@@ -16,7 +16,7 @@ const nav=async page=>{const url=`http://127.0.0.1:8000/${page}.html?arrival=${D
 const click=async selector=>{const p=await ev(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})()`);await send('Input.dispatchMouseEvent',{type:'mousePressed',...p,button:'left',clickCount:1});await send('Input.dispatchMouseEvent',{type:'mouseReleased',...p,button:'left',clickCount:1});};
 const sample=()=>ev(`(()=>{const l=document.querySelector('#orbitLayer'),a=window.__getOrbitAnchor?.();return {planet:document.body.dataset.planet,anchor:a,layer:!!l,inert:l?.inert,opacity:l?Number(getComputedStyle(l).opacity):0,launch:document.documentElement.classList.contains('orb-intro'),scale:l?.querySelector('.orb__slot')?.style.transform,scene:window.__scene3d}})()`);
 const flight=async page=>{
- await click(`.nav__links a[href="${page}.html"]`);
+ await click(`.rail__node[href="${page}.html"]`);
  const rows=[];const start=Date.now();
  while(Date.now()-start<9500){const s=await sample();rows.push(s);if(s.planet===page&&s.layer&&!s.inert&&s.opacity>.99&&s.scene.arrival===1)break;await sleep(60);}
  report.flights.push({page,rows});
@@ -35,16 +35,15 @@ try{
  await nav('mission');await wait(`!document.querySelector('#orbitLayer').inert`);
  check('Initial dock commit stays hidden until the scene exists',await ev(`window.__preSceneDock?.inert===true&&window.__preSceneDock?.opacity==='0'`));
  await flight('studies');await flight('college');await flight('mission');
- await click('.nav__links a[href="index.html"]');await wait(`document.body.dataset.planet==='sol'&&!document.querySelector('#orbitLayer')`);await sleep(4000);
+ await click('.rail__node[href="index.html"]');await wait(`document.body.dataset.planet==='sol'&&!document.querySelector('#orbitLayer')`);await sleep(4000);
  await flight('mission');
  // Cold Sol has no dock script: the router lazy-loads it on the first click.
  await nav('index');await flight('studies');
  const png=await send('Page.captureScreenshot',{format:'png'});await fs.writeFile(new URL('../reports/orbit/diag/arrival-settled.png',import.meta.url),Buffer.from(png.data,'base64'));
  await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});
  await nav('studies');await wait(`!document.querySelector('#orbitLayer').inert`);
- // Mobile navigation uses the real Ground Control link after scrolling there.
- await ev(`document.querySelector('.foot__nav a.fn__next').scrollIntoView({behavior:'instant'})`);await sleep(400);
- await click('.foot__nav a.fn__next');await wait(`document.body.dataset.planet==='college'`);
+ // Mobile navigation goes through the orbital router; the footer Ground Control cards are gone.
+ await ev(`window.__warpToPlanet('college')`);await wait(`document.body.dataset.planet==='college'`);
  const mobile=[];const start=Date.now();while(Date.now()-start<9500){mobile.push(await sample());if(mobile.at(-1).opacity>.99&&!mobile.at(-1).inert)break;await sleep(60);}
  check('Mobile arrival also waits for the planet',mobile.some(r=>r.inert)&&mobile.filter(r=>r.opacity>.01).every(r=>r.anchor?.visible&&r.anchor.slug==='college')&&mobile.at(-1).opacity>.99);
  // Delay the real scene module past the old fallback timeout. It must not
@@ -61,7 +60,7 @@ try{
  check('Delayed real scene eventually reveals reachable spacecraft',await ev(`window.__getOrbitAnchor().visible&&!document.querySelector('#orbitLayer').inert`));
  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
  await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
- await nav('mission');await wait(`!document.querySelector('#orbitLayer').inert`);await click('.nav__links a[href="studies.html"]');await wait(`document.body.dataset.planet==='studies'&&document.querySelector('#orbitLayer')?.inert===false`);
+ await nav('mission');await wait(`!document.querySelector('#orbitLayer').inert`);await click('.rail__node[href="studies.html"]');await wait(`document.body.dataset.planet==='studies'&&document.querySelector('#orbitLayer')?.inert===false`);
  check('Reduced-motion navigation renders the destination planet immediately',await ev(`window.__getOrbitAnchor().slug==='studies'&&window.__getOrbitAnchor().visible&&window.__scene3d.arrival===1`));
 }catch(e){report.failures.push(e.message);console.error(e);}
 finally{await fs.writeFile(new URL('../reports/orbit/arrival.json',import.meta.url),JSON.stringify(report,null,2));ws.close();await fetch(`http://127.0.0.1:${port}/json/close/${target.id}`).catch(()=>{});}

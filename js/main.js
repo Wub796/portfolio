@@ -1758,7 +1758,7 @@
   window.__orbitScroll = function (stopped) { if (lenis) { if (stopped) lenis.stop(); else lenis.start(); } };
 
   function scrollToY(y) {
-    if (lenis) lenis.scrollTo(y, { offset: -72, duration: 1.2 });
+    if (lenis) lenis.scrollTo(y, { offset: 0, duration: 1.2 });
     else window.scrollTo({ top: y, behavior: "smooth" });
   }
 
@@ -1778,17 +1778,6 @@
   /* ------------------------------------------------------------
      NAVIGATION — warp between planets, no flash.
      ------------------------------------------------------------ */
-  var navFade = document.getElementById("navFade");
-
-  function closeMenu() {
-    var toggle = document.getElementById("navToggle");
-    var links = document.getElementById("navLinks");
-    if (toggle) toggle.setAttribute("aria-expanded", "false");
-    if (links) links.classList.remove("is-open");
-    document.body.classList.remove("menu-open");
-    if (lenis) lenis.start();
-  }
-
   /* ------------------------------------------------------------
      PAGE PREFETCHING & INSTANT SEAMLESS NAVIGATION
      ------------------------------------------------------------ */
@@ -1815,7 +1804,7 @@
   }
 
   function handlePrefetchTrigger(e) {
-    var warpLink = e.target.closest && e.target.closest("a[data-warp], .nav__links a, .rail__node, .foot__nav a, .foot__sol a, .sys__planet, .sys__dock-btn");
+    var warpLink = e.target.closest && e.target.closest("a[data-warp], .rail__node, .foot__sol a, .sys__planet, .sys__dock-btn");
     if (warpLink) {
       var href = warpLink.getAttribute("href");
       if (href) prefetch(href);
@@ -1840,12 +1829,6 @@
   function updateNavActive(slug) {
     var curIdx = PLANET_ORDER.indexOf(slug);
     if (curIdx === -1) curIdx = 0;
-
-    var links = document.querySelectorAll(".nav__links a");
-    links.forEach(function (a) {
-      var aSlug = hrefToSlug(a.getAttribute("href"));
-      a.classList.toggle("is-active", aSlug === slug);
-    });
 
     var rails = document.querySelectorAll(".rail__node");
     rails.forEach(function (r) {
@@ -1875,7 +1858,6 @@
   function navigateSpa(href, pushState) {
     if (!href) return;
     var targetSlug = hrefToSlug(href);
-    closeMenu();
 
     /* a click (or back/forward) mid-flight is queued, never dropped */
     if (navBusy) {
@@ -1947,8 +1929,13 @@
       });
   }
 
+  window.__warpToPlanet = function (slug) {
+    if (!slug) return;
+    navigateSpa(slug === "sol" ? "index.html" : slug + ".html", true);
+  };
+
   document.addEventListener("click", function (e) {
-    var link = e.target.closest && e.target.closest("a[data-warp], .nav__links a, .rail__node, .foot__nav a, .foot__sol a, .sys__planet, .sys__dock-btn");
+    var link = e.target.closest && e.target.closest("a[data-warp], .rail__node, .foot__sol a, .sys__planet, .sys__dock-btn");
     if (link) {
       var href = link.getAttribute("href");
       var orbHash = link.getAttribute("data-orb-hash") || "";
@@ -1964,7 +1951,6 @@
       if (!target) return;
       e.preventDefault();
       scrollToY(target.getBoundingClientRect().top + (window.scrollY || 0));
-      closeMenu();
     }
   });
 
@@ -2030,7 +2016,8 @@
 
     var particles = [];
     var shockwaves = [];
-    var MAX_PARTICLES = 40;
+    var MAX_PARTICLES = 160;
+    var NEBULA = [accentRgb, [227, 164, 88], [255, 250, 240]];
 
     var mx = -100, my = -100, dx = -100, dy = -100, rx = -100, ry = -100, gx = -100, gy = -100, hx = -100, hy = -100;
     var moved = false, isDown = false, followT = 0, lastSpawnT = 0, lastHudT = 0, lastTargetCheckT = 0;
@@ -2043,7 +2030,7 @@
       ".orb__body", ".orb__panel", ".orb__close", ".orb__handle", ".orb__footer button",
       "a", "button", "[role='tab']", "[role='option']", "[role='button']",
       ".bw-cmd__item", ".pcard__sim canvas", ".dl-card__head", ".dl-mark",
-      ".cta", ".hero__pill", ".work-chip", ".pcard", ".row", ".uni", ".kpi", ".phase",
+      ".cta", ".sol-sat", ".sol-link", ".work-chip", ".pcard", ".row", ".uni", ".kpi", ".phase",
       "[data-cursor-label]"
     ].join(", ");
 
@@ -2229,6 +2216,7 @@
           : dist > 3 ? '<b>[VEL]</b> ' + speedKmh + ' km/h · ' + Math.round(curAng * 180 / Math.PI) + '°'
           : '<b>[ORBIT]</b> 0 km/h · ' + currentPlanet.toUpperCase();
         if (window.__orbitReading && !currentLockLabel) hudMarkup = '<b>[DOCKED]</b> ' + currentPlanet.toUpperCase();
+        if (window.__planetHover && !currentLockLabel) hudMarkup = '<b>WARP //</b> ' + escapeHudText(window.__planetHover.toUpperCase());
         if (hudEl.innerHTML !== hudMarkup) hudEl.innerHTML = hudMarkup;
       }
 
@@ -2249,11 +2237,13 @@
             life: 1.0,
             decay: 0.032 + Math.random() * 0.02,
             size: 2.2 + Math.random() * 2.2,
+            color: accentRgb,
           });
         }
 
         /* Update & render particles + constellation vector lines */
         var activePts = [];
+        cctx.globalCompositeOperation = "lighter";
         for (var pi = particles.length - 1; pi >= 0; pi--) {
           var p = particles[pi];
           p.x += p.vx;
@@ -2267,16 +2257,26 @@
 
           /* Draw glowing stellar ember */
           var alpha = Math.max(0, p.life);
-          cctx.fillStyle = "rgba(" + accentRgb.join(",") + "," + (0.55 * alpha).toFixed(3) + ")";
-          cctx.beginPath();
-          cctx.arc(p.x, p.y, p.size * alpha, 0, Math.PI * 2);
-          cctx.fill();
-
-          /* Specular highlight glint */
-          cctx.fillStyle = "rgba(255,255,255," + (0.75 * alpha).toFixed(3) + ")";
-          cctx.beginPath();
-          cctx.arc(p.x - 0.5, p.y - 0.5, (p.size * 0.45) * alpha, 0, Math.PI * 2);
-          cctx.fill();
+          var col = p.color || accentRgb;
+          if (p.bloom) {
+            var bg = cctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * alpha);
+            bg.addColorStop(0, "rgba(255,250,240," + (0.5 * alpha).toFixed(3) + ")");
+            bg.addColorStop(0.35, "rgba(" + col.join(",") + "," + (0.35 * alpha).toFixed(3) + ")");
+            bg.addColorStop(1, "rgba(" + col.join(",") + ",0)");
+            cctx.fillStyle = bg;
+            cctx.beginPath();
+            cctx.arc(p.x, p.y, p.size * alpha, 0, Math.PI * 2);
+            cctx.fill();
+          } else {
+            cctx.fillStyle = "rgba(" + col.join(",") + "," + (0.55 * alpha).toFixed(3) + ")";
+            cctx.beginPath();
+            cctx.arc(p.x, p.y, p.size * alpha, 0, Math.PI * 2);
+            cctx.fill();
+            cctx.fillStyle = "rgba(255,255,255," + (0.75 * alpha).toFixed(3) + ")";
+            cctx.beginPath();
+            cctx.arc(p.x - 0.5, p.y - 0.5, (p.size * 0.45) * alpha, 0, Math.PI * 2);
+            cctx.fill();
+          }
         }
 
         /* Draw vector constellation lines between nearby particles */
@@ -2299,18 +2299,19 @@
         /* Update & render RCS shockwaves */
         for (var si = shockwaves.length - 1; si >= 0; si--) {
           var sw = shockwaves[si];
-          sw.r += 2.8;
-          sw.life -= 0.055;
+          sw.r += sw.speed || 2.8;
+          sw.life -= sw.decay || 0.055;
           if (sw.life <= 0) {
             shockwaves.splice(si, 1);
             continue;
           }
           cctx.strokeStyle = "rgba(" + accentRgb.join(",") + "," + (0.65 * sw.life).toFixed(3) + ")";
-          cctx.lineWidth = 1.5;
+          cctx.lineWidth = sw.width || 1.5;
           cctx.beginPath();
           cctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
           cctx.stroke();
         }
+        cctx.globalCompositeOperation = "source-over";
       }
 
       requestAnimationFrame(follow);
@@ -2324,17 +2325,24 @@
       reticle.classList.add("is-down");
       /* Spawn impulse RCS shockwave burst on canvas */
       if (cctx) {
-        shockwaves.push({ x: mx, y: my, r: 4, life: 1.0 });
-        for (var bi = 0; bi < 10; bi++) {
-          var bAng = (bi / 10) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
-          var bSpeed = 2 + Math.random() * 3.5;
+        /* one bloom flash, one ring, and 70 additive embers in the site's
+           accent / amber / cream palette. The wake stays capped separately;
+           the nebula is a short-lived exception, not a new resting state. */
+        shockwaves.push({ x: mx, y: my, r: 2, speed: 5.6, life: 1.15, decay: 0.04, width: 2 });
+        particles.push({ x: mx, y: my, vx: 0, vy: 0, life: 1, decay: 0.085, size: 58, color: [255, 250, 240], bloom: true });
+        for (var bi = 0; bi < 70; bi++) {
+          var bAng = Math.random() * Math.PI * 2;
+          var bSpeed = 0.6 + Math.pow(Math.random(), 0.55) * 6.2;
+          var bCol = NEBULA[bi % NEBULA.length];
           particles.push({
-            x: mx, y: my,
+            x: mx + Math.cos(bAng) * Math.random() * 5,
+            y: my + Math.sin(bAng) * Math.random() * 5,
             vx: Math.cos(bAng) * bSpeed,
             vy: Math.sin(bAng) * bSpeed,
-            life: 1.0,
-            decay: 0.045 + Math.random() * 0.03,
-            size: 2.8 + Math.random() * 2,
+            life: 1,
+            decay: 0.012 + Math.random() * 0.02,
+            size: 1.4 + Math.random() * 3.6,
+            color: bCol,
           });
         }
       }
@@ -2371,32 +2379,12 @@
   /* ------------------------------------------------------------
      NAV — solid state, mobile menu, progress bar, rail
      ------------------------------------------------------------ */
-  var nav = document.getElementById("nav");
   var progressBar = document.getElementById("progressBar");
-  var navToggle = document.getElementById("navToggle");
-  var navLinksEl = document.getElementById("navLinks");
   var railNodes = Array.prototype.slice.call(document.querySelectorAll(".rail__node"));
 
-  if (navToggle && navLinksEl) {
-    navToggle.addEventListener("click", function () {
-      var open = navToggle.getAttribute("aria-expanded") === "true";
-      var willOpen = !open;
-      navToggle.setAttribute("aria-expanded", String(willOpen));
-      navLinksEl.classList.toggle("is-open", willOpen);
-      document.body.classList.toggle("menu-open", willOpen);
-      if (lenis) { if (willOpen) lenis.stop(); else lenis.start(); }
-    });
-  }
-
-  /* mark the current planet on the rail + nav */
+  /* mark the current planet on the rail */
   railNodes.forEach(function (node) {
     if (node.getAttribute("data-planet") === currentPlanet) node.classList.add("is-cur");
-  });
-  var navLinksArr = Array.prototype.slice.call(document.querySelectorAll(".nav__links a"));
-  navLinksArr.forEach(function (a) {
-    var href = a.getAttribute("href") || "";
-    var mine = href.replace(".html", "").replace("/", "");
-    if (mine === currentPlanet || (currentPlanet === "sol" && mine === "index")) a.classList.add("is-active");
   });
 
   /* ------------------------------------------------------------
@@ -2452,7 +2440,6 @@
     var y = window.scrollY || 0;
     trackScroll(y);
     updateParallax();
-    if (nav) nav.classList.toggle("is-solid", y > 24);
     if (progressBar) {
       var doc = document.documentElement;
       var max = doc.scrollHeight - window.innerHeight;
@@ -2467,7 +2454,6 @@
   /* warp overlay disabled — clean, instant page transition */
   var warp = document.getElementById("warp");
   if (warp) warp.style.display = "none";
-  if (navFade) navFade.style.display = "none";
 
   /* ------------------------------------------------------------
      PAGE COMPONENT INITIALIZERS (called on load & SPA swaps)
@@ -2520,7 +2506,7 @@
           el.classList.add("is-in");
 
           /* trigger celestial text decryption on prominent titles */
-          var title = el.querySelector(".sec__title, .hero__name, .sec__num");
+          var title = el.querySelector(".sec__title, .sec__num");
           if (title) decryptText(title, 380);
 
           revealIo.unobserve(el);
@@ -3685,7 +3671,6 @@
      effects while anime.js keeps springs, scramble, and motion paths.
      ------------------------------------------------------------ */
   var gsapAnims = [];
-  var gsapSplits = [];
 
   function keepGsap(a) { if (a) gsapAnims.push(a); return a; }
 
@@ -3697,142 +3682,6 @@
       } catch (err) { /* already gone */ }
     });
     gsapAnims = [];
-    gsapSplits.forEach(function (s) {
-      try { if (s.revert) s.revert(); } catch (err) {}
-    });
-    gsapSplits = [];
-    /* Clear the decrypting lock so new page's hero can use decryptText */
-    var heroName = document.querySelector(".hero__name");
-    if (heroName) heroName.__decrypting = false;
-  }
-
-  /* ---- lightweight vanilla SplitText (no plugin needed) ---- */
-  function splitText(el, type) {
-    if (!el) return { chars: [], words: [], lines: [], revert: function () {} };
-    var original = el.innerHTML;
-    var text = el.textContent;
-    var result = { chars: [], words: [], lines: [], revert: function () { el.innerHTML = original; } };
-    if (!type) type = "chars";
-
-    if (type === "chars" || type === "both") {
-      el.innerHTML = "";
-      text.split("").forEach(function (c) {
-        var span = document.createElement("span");
-        span.className = "split-char";
-        span.style.display = "inline-block";
-        if (c === " ") { span.innerHTML = "&nbsp;"; span.style.width = "0.3em"; }
-        else span.textContent = c;
-        el.appendChild(span);
-        result.chars.push(span);
-      });
-    } else if (type === "words") {
-      el.innerHTML = "";
-      text.split(/\s+/).forEach(function (w, i) {
-        if (i > 0) {
-          var space = document.createElement("span");
-          space.innerHTML = "&nbsp;";
-          space.style.display = "inline-block";
-          el.appendChild(space);
-        }
-        var span = document.createElement("span");
-        span.className = "split-word";
-        span.style.display = "inline-block";
-        span.textContent = w;
-        el.appendChild(span);
-        result.words.push(span);
-      });
-    }
-    return result;
-  }
-
-  /* ---- GSAP hero entrance — per-character BENJAMIN WU ---- */
-  function initGsapHero() {
-    if (!canGsap) return;
-    var heroName = document.querySelector(".hero__name");
-    if (!heroName) return;
-
-    /* Mark hero name so decryptText() (in initReveals IO callback) won't
-       set el.textContent and destroy the split-char spans we create below.
-       decryptText checks el.__decrypting at the top. */
-    heroName.__decrypting = true;
-
-    /* The CSS .reveal system already controls opacity + blur transitions.
-       GSAP should ONLY drive supplementary transforms (y, rotateX, scale)
-       and the per-character split — never opacity or filter, which would
-       create inline styles that override the CSS class-based reveals. */
-
-    var l1 = heroName.querySelector(".hero__l1");
-    var l2 = heroName.querySelector(".hero__l2");
-
-    if (l1) {
-      var split1 = splitText(l1, "chars");
-      gsapSplits.push(split1);
-      keepGsap(gsap.from(split1.chars, {
-        y: 60,
-        rotateX: -90,
-        stagger: 0.04,
-        duration: 0.9,
-        ease: "back.out(1.7)",
-        delay: 0.2,
-      }));
-    }
-
-    if (l2) {
-      /* preserve the asterisk sup */
-      var ast = l2.querySelector(".hero__ast");
-      var mainText = l2.childNodes[0];
-      if (mainText && mainText.nodeType === 3) {
-        var wrapper = document.createElement("span");
-        wrapper.className = "hero__l2-text";
-        wrapper.textContent = mainText.textContent;
-        l2.replaceChild(wrapper, mainText);
-        var split2 = splitText(wrapper, "chars");
-        gsapSplits.push(split2);
-        keepGsap(gsap.from(split2.chars, {
-          y: 80,
-          rotateX: -90,
-          stagger: 0.05,
-          duration: 1,
-          ease: "back.out(1.7)",
-          delay: 0.55,
-        }));
-      }
-    }
-
-    /* subtitle, stats, tags — only add y/scale motion.
-       DO NOT set opacity or filter here; the CSS .reveal.is-in
-       transition already handles those on the parent .hero__meta.reveal */
-    var sub = document.querySelector(".hero__sub");
-    if (sub) {
-      keepGsap(gsap.from(sub, {
-        y: 30,
-        duration: 1.2,
-        ease: "power3.out",
-        delay: 0.9,
-      }));
-    }
-
-    var stats = document.querySelectorAll(".hero__stat");
-    if (stats.length) {
-      keepGsap(gsap.from(stats, {
-        y: 20,
-        stagger: 0.08,
-        duration: 0.7,
-        ease: "power2.out",
-        delay: 1.1,
-      }));
-    }
-
-    var tags = document.querySelectorAll(".hero__tags span");
-    if (tags.length) {
-      keepGsap(gsap.from(tags, {
-        scale: 0.8,
-        stagger: 0.06,
-        duration: 0.5,
-        ease: "back.out(2)",
-        delay: 1.3,
-      }));
-    }
   }
 
   /* ---- ScrollTrigger-powered section reveals ---- */
@@ -3999,7 +3848,7 @@
   function initGsapAnims() {
     if (!canGsap) return;
     revertGsapAnims();
-    var fns = [initGsapHero, initGsapScrollReveals, initGsapMarquee, initTiltCards, initSpotlightCards];
+    var fns = [initGsapScrollReveals, initGsapMarquee, initTiltCards, initSpotlightCards];
     fns.forEach(function (fn) {
       try { fn(); } catch (err) { /* decorative — never break the page */ }
     });
@@ -4622,18 +4471,19 @@
   }
 
   function initGlobalChrome() {
-    /* 1. Inject Nav Tools (CV Dossier & ⌘K buttons) into every page's header */
-    var navEl = document.getElementById("nav");
-    var toggleEl = document.getElementById("navToggle");
-    if (navEl && !document.getElementById("navTools")) {
+    /* Fixed top-right cluster. The nav bar is gone on every page; this is
+       the only always-available route to the dossier and command palette.
+       On Sol it is hidden and the Links satellite exposes both. */
+    if (!document.getElementById("navTools")) {
       var tools = document.createElement("div");
       tools.id = "navTools";
       tools.className = "nav__tools";
+      tools.setAttribute("role", "group");
+      tools.setAttribute("aria-label", "Dossier and mission control");
       tools.innerHTML =
-        '<button type="button" class="nav__cv-btn" data-open-dossier data-cursor-label="DOSSIER" title="Open Executive Engineering Dossier">◈ <span>Dossier</span></button>' +
-        '<button type="button" class="nav__cmd-btn" data-open-cmd data-cursor-label="CMD PALETTE" title="Open Mission Control Command Palette (⌘K)"><span>Command</span> <kbd>⌘K</kbd></button>';
-      if (toggleEl) navEl.insertBefore(tools, toggleEl);
-      else navEl.appendChild(tools);
+        '<button type="button" class="nav__cv-btn" data-open-dossier data-cursor-label="DOSSIER" aria-label="Open Executive Engineering Dossier">◈ <span>Dossier</span></button>' +
+        '<button type="button" class="nav__cmd-btn" data-open-cmd data-cursor-label="CMD PALETTE" aria-label="Open Mission Control command palette (Command K)"><span>Command</span> <kbd>⌘K</kbd></button>';
+      document.body.appendChild(tools);
     }
 
     /* 2. Build Mission Control Command Palette (⌘K) Modal */
@@ -4915,7 +4765,27 @@
 
   initGlobalChrome();
 
+  var solModule = null, solLoading = null;
+  function initSol() {
+    if (!solLoading) {
+      solLoading = import("./sol.js").then(function (m) {
+        solModule = m;
+        return m;
+      }).catch(function () {
+        solLoading = null;
+        return null;
+      });
+    }
+    solLoading.then(function (m) {
+      if (m && typeof m.init === "function") m.init();
+    });
+  }
+  document.addEventListener("bw:page-leave", function () {
+    if (solModule && typeof solModule.destroy === "function") solModule.destroy();
+  });
+
   function initPageFeatures() {
+    if (currentPlanet === "sol") initSol();
     initParallax();
     updateParallax();
     initReveals();
@@ -4970,7 +4840,6 @@
   var canGsap = !!(window.gsap && !reducedMotion);
   if (canGsap) { gsap.registerPlugin(ScrollTrigger); }
   var pageAnims = [];
-  var statIO = null;
 
   function keepAnim(a) {
     if (a) pageAnims.push(a);
@@ -4982,7 +4851,6 @@
       try { if (typeof a.revert === "function") a.revert(); } catch (err) { /* already gone */ }
     });
     pageAnims = [];
-    if (statIO) { statIO.disconnect(); statIO = null; }
     revertGsapAnims();
   }
 
@@ -5042,55 +4910,6 @@
     });
   }
 
-  function initStatCounters() {
-    var stats = Array.prototype.filter.call(document.querySelectorAll(".hero__stats b"), function (b) {
-      return b.id !== "houstonClock" && /^\d+(\.\d+)?$/.test((b.textContent || "").trim());
-    }).map(function (b) {
-      var txt = b.textContent.trim();
-      var dot = txt.indexOf(".");
-      var target = parseFloat(txt);
-      var frac = dot > -1 ? txt.length - dot - 1 : 0;
-      /* a year counts up from a couple of decades back, not from zero */
-      var from = !frac && target >= 1900 && target <= 2100 ? target - 24 : 0;
-      return { el: b, target: target, frac: frac, from: from };
-    });
-    if (!stats.length) return;
-
-    function fmt(d, v) { return d.frac ? v.toFixed(d.frac) : String(Math.round(v)); }
-    function countUp(d) {
-      var counter = { v: d.from };
-      d.el.textContent = fmt(d, d.from);
-      try {
-        keepAnim(anime.animate(counter, {
-          v: d.target,
-          duration: 1500,
-          delay: 120,
-          ease: "outExpo",
-          onUpdate: function () { d.el.textContent = fmt(d, counter.v); },
-          onComplete: function () { d.el.textContent = fmt(d, d.target); },
-        }));
-      } catch (err) { /* fall through to the safety net */ }
-      /* safety — a stalled engine must never leave a wrong number on screen */
-      setTimeout(function () {
-        if (d.el.isConnected && d.el.textContent !== fmt(d, d.target)) d.el.textContent = fmt(d, d.target);
-      }, 2400);
-    }
-    if ("IntersectionObserver" in window) {
-      statIO = new IntersectionObserver(function (entries) {
-        entries.forEach(function (en) {
-          if (!en.isIntersecting) return;
-          var d = stats.filter(function (s) { return s.el === en.target; })[0];
-          if (!d) return;
-          statIO.unobserve(en.target);
-          countUp(d);
-        });
-      }, { threshold: 0.5 });
-      stats.forEach(function (d) { statIO.observe(d.el); });
-    } else {
-      stats.forEach(countUp);
-    }
-  }
-
   function scrubTimeline(sel, addMotion, thresholds) {
     var target = document.querySelector(sel);
     if (!target) return;
@@ -5103,15 +4922,6 @@
   }
 
   function initScrubs() {
-    /* hero content drifts down + dims as the first screen scrolls away —
-       thresholds are "<container> <target>": from the hero's top at the
-       viewport top until the hero's bottom reaches the viewport top */
-    scrubTimeline(".hero", function (tl, hero) {
-      var inner = hero.querySelector(".hero__inner");
-      if (!inner) return false;
-      tl.add(inner, { translateY: [0, 70], opacity: [1, 0] }, 0);
-      return true;
-    }, ["start start", "start end"]);
     /* the system map tilts + rises as it crosses the screen */
     scrubTimeline(".sys-sec", function (tl, sec) {
       var sys = sec.querySelector(".sys");
@@ -5159,7 +4969,7 @@
   function initPageAnims() {
     if (!canAnime) return;
     revertPageAnims();
-    [initMagneticCta, initStatCounters, initScrubs, initComet].forEach(function (fn) {
+    [initMagneticCta, initScrubs, initComet].forEach(function (fn) {
       try { fn(); } catch (err) { /* decorative — one failure never takes the page down */ }
     });
   }

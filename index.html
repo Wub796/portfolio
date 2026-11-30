@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#f7f1e8" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23101010'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%23e3a458' stroke-width='2.4'/%3E%3Ccircle cx='19.5' cy='12.5' r='2.6' fill='%23e3a458'/%3E%3C/svg%3E" />
 <link rel="stylesheet" href="css/style.css" />
+<link rel="stylesheet" href="css/system.css" />
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
 <script type="importmap">
@@ -29,95 +30,212 @@
 <div class="cursor cursor--dot" id="cursorDot" aria-hidden="true"></div>
 <div class="glow" id="glow" aria-hidden="true"></div>
 <div class="warp" id="warp" aria-hidden="true"></div>
-<div class="navFade" id="navFade" aria-hidden="true"></div>
 
-<!-- ============ NAV ============ -->
-<header class="nav" id="nav">
-  <a class="nav__brand" href="index.html" data-warp>BW<span class="nav__reg">®</span></a>
-  <nav class="nav__links" id="navLinks" aria-label="Sections">
-    <a href="index.html" data-warp>System</a>
-    <a href="mission.html" data-warp>Mission</a>
-    <a href="studies.html" data-warp>Studies</a>
-    <a href="college.html" data-warp>College</a>
-    <a href="applications.html" data-warp>Apps</a>
-    <a href="extracurriculars.html" data-warp data-short="Extras">Extracurriculars</a>
-    <a href="schedule.html" data-warp>Schedule</a>
-    <a href="meal.html" data-warp>Meal</a>
-    <a href="training.html" data-warp>Training</a>
-    <a href="deadlines.html" data-warp data-short="DL">Deadlines</a>
-  </nav>
-  <button class="nav__toggle" id="navToggle" aria-expanded="false" aria-label="Toggle menu">
-    <span></span><span></span><span></span>
-  </button>
-</header>
 <div class="progress" id="progress" aria-hidden="true"><span id="progressBar"></span></div>
 
 <!-- orbit rail — where you are in the system -->
 <nav class="rail" id="rail" aria-label="Orbit navigation">
   <a class="rail__node" href="index.html" data-warp data-planet="sol"><i></i><b>SOL</b></a>
-  <a class="rail__node" href="mission.html" data-warp data-planet="mission"><i></i><b>01</b></a>
-  <a class="rail__node" href="studies.html" data-warp data-planet="studies"><i></i><b>02</b></a>
-  <a class="rail__node" href="college.html" data-warp data-planet="college"><i></i><b>03</b></a>
-  <a class="rail__node" href="applications.html" data-warp data-planet="applications"><i></i><b>04</b></a>
-  <a class="rail__node" href="extracurriculars.html" data-warp data-planet="extracurriculars"><i></i><b>05</b></a>
-  <a class="rail__node" href="schedule.html" data-warp data-planet="schedule"><i></i><b>06</b></a>
-  <a class="rail__node" href="meal.html" data-warp data-planet="meal"><i></i><b>07</b></a>
-  <a class="rail__node" href="training.html" data-warp data-planet="training"><i></i><b>08</b></a>
-  <a class="rail__node" href="deadlines.html" data-warp data-planet="deadlines"><i></i><b>09</b></a>
+  <a class="rail__node" href="mission.html" data-warp data-planet="mission"><i></i><b>01 · Mission</b></a>
+  <a class="rail__node" href="studies.html" data-warp data-planet="studies"><i></i><b>02 · Studies</b></a>
+  <a class="rail__node" href="college.html" data-warp data-planet="college"><i></i><b>03 · College</b></a>
+  <a class="rail__node" href="applications.html" data-warp data-planet="applications"><i></i><b>04 · Applications</b></a>
+  <a class="rail__node" href="extracurriculars.html" data-warp data-planet="extracurriculars"><i></i><b>05 · Extracurriculars</b></a>
+  <a class="rail__node" href="schedule.html" data-warp data-planet="schedule"><i></i><b>06 · Schedule</b></a>
+  <a class="rail__node" href="meal.html" data-warp data-planet="meal"><i></i><b>07 · Meal</b></a>
+  <a class="rail__node" href="training.html" data-warp data-planet="training"><i></i><b>08 · Training</b></a>
+  <a class="rail__node" href="deadlines.html" data-warp data-planet="deadlines"><i></i><b>09 · Deadlines</b></a>
 </nav>
 
 <main class="page" id="top">
 
-<!-- ============ HERO — you are at the sun ============ -->
-<section class="hero" id="hero">
-  <div class="hero__sun" aria-hidden="true"></div>
-  <div class="wrap hero__inner">
-    <p class="eyebrow reveal">Houston, TX — Carnegie Vanguard HS — Class of 2028</p>
-    <h1 class="hero__name reveal">
-      <span class="hero__l1">BENJAMIN</span>
-      <span class="hero__l2">WU<sup class="hero__ast">*</sup></span>
-    </h1>
-    <div class="hero__badge" aria-hidden="true">
-      <svg class="hero__badge-svg" viewBox="0 0 200 200">
-        <defs>
-          <path id="circPath" d="M100,100 m-76,0 a76,76 0 1,1 152,0 a76,76 0 1,1 -152,0" />
-        </defs>
-        <text class="hero__badge-text"><textPath href="#circPath">BENJAMIN WU ✦ MISSION CONTROL ✦ ASTRONAUTICAL ENGINEERING ✦</textPath></text>
-      </svg>
-      <span class="hero__badge-core"></span>
-    </div>
-    <div class="hero__meta reveal">
-      <p class="hero__sub">Rising junior engineering software, hardware, and a body that survives the g-forces. Targeting <strong>astronautical / aerospace engineering</strong> at a frontier university — then GNC, propulsion, or autonomous space systems at NASA, SpaceX, or JPL.</p>
-      <div class="hero__stats">
-        <span class="hero__stat"><b>4.75</b> weighted GPA · 15 APs</span>
-        <span class="hero__stat"><b>2028</b> graduating class</span>
-        <span class="hero__stat"><b id="houstonClock">--:--:--</b> Houston clock</span>
-        <span class="hero__stat"><b>10 PM</b> daily shutdown</span>
-      </div>
-      <div class="hero__tags">
-        <span>NASA TAS Launch Pad · JSC 2026–27</span>
-        <span>Space Center U — 1st Place Overall</span>
-        <span>Sea Cadets — Seaman · PO1 coursework</span>
-        <span>Ares 1 · JEI manuscript in prep</span>
-        <span>EMERGE Scholars · Cohort Leader</span>
-        <span>HVA 16 White-Yari · CVHS Varsity</span>
-        <span>YMCA Lifeguard · ARC certified</span>
-        <span>AP Scholar with Distinction</span>
-      </div>
-      <div class="hero__actions">
-        <a class="cta" href="#work" data-scroll>
-          <span class="cta__large">Explore Engineering Work</span>
-          <span class="cta__small">flagship projects · research · hardware ↓</span>
-        </a>
-        <div class="hero__quick">
-          <a class="hero__pill" href="#system" data-scroll><span class="hero__pill-dot"></span>9-Planet System</a>
-          <button type="button" class="hero__pill" data-open-dossier><span class="hero__pill-ico">◈</span>Executive Dossier</button>
-          <button type="button" class="hero__pill" data-open-cmd><span class="hero__pill-ico">⌘K</span>Mission Control</button>
-        </div>
-      </div>
+<!-- ============ HERO — SOL ============ -->
+<section class="hero hero--sol" id="hero" aria-label="Benjamin Wu, Houston, Texas">
+  <canvas class="sol-field" id="solField" aria-hidden="true"></canvas>
+  <div class="sol-stage" id="solStage">
+    <div class="sol-copy">
+      <h1 class="sol-name"><span>BENJAMIN WU</span></h1>
     </div>
   </div>
+
+  <!-- A compact identification plate follows the world under the pointer,
+       rail focus, or the first touch. The rail carries the accessible names. -->
+  <div class="sol-peek" id="solPeek" aria-hidden="true" data-side="above">
+    <span class="sol-peek__top"><b id="solPeekNum">01</b><i id="solPeekFlag">WORLD</i></span>
+    <span class="sol-peek__name" id="solPeekName">Mission</span>
+    <span class="sol-peek__role" id="solPeekRole">Purpose and direction</span>
+    <span class="sol-peek__open">Open <span aria-hidden="true">→</span></span>
+  </div>
+
+  <!-- Field notes drift through the system as text-filled asteroid silhouettes. -->
+  <div class="sol-rocks" aria-label="Sol system field notes">
+    <canvas class="sol-rock-dust" aria-hidden="true"></canvas>
+    <ascii-art class="sol-rock-belt" piece="asteroid-belt" size="5" look="ascii" mono aria-hidden="true"></ascii-art>
+    <figure class="sol-rock sol-rock--id">
+      <div class="sol-rock__frame" aria-hidden="true">
+        <pre class="sol-rock__fill">.  *  .
++  .  BENJAMIN WU  .  +
+.  *  17 · HOUSTON, TX  *  .
++  CARNEGIE VANGUARD HS  +
+.  CLASS OF 2028  ·  4.75 GPA  .
+*  ASTRONAUTICAL ENGINEERING  *
++  15 AP  ·  NASA TAS  +
+.  LAUNCH PAD  ·  SPACE CENTER U  .
+*  1ST  ·  HOUSTON, TX  *
++  .  *  +  .  *  +  .  *
+.  NASA TAS  ·  LAUNCH PAD  .
+*  +  .  *  +  .  *  +  .  *
+.  *  .</pre>
+        <span class="sol-rock__text" aria-hidden="true">
+          <b>Benjamin Wu</b>
+          <span>17 · Houston, TX</span>
+          <span>Carnegie Vanguard HS</span>
+          <span>Class of 2028 · 4.75 GPA</span>
+          <span>Astronautical Engineering</span>
+          <span>15 AP · NASA TAS Launch Pad</span>
+          <span>Space Center U · 1st Place</span>
+        </span>
+      </div>
+      <figcaption class="sr-only">17, Houston, Texas. Carnegie Vanguard High School. Class of 2028, astronautical engineering.</figcaption>
+    </figure>
+
+    <figure class="sol-rock sol-rock--hint">
+      <div class="sol-rock__frame" aria-hidden="true">
+        <pre class="sol-rock__fill">.  *  .
++  .  NAVIGATION  .  +
+.  CLICK A WORLD TO WARP  .
+*  MOVE THROUGH THE NAME  *
++  TO PULL ITS STARS  +
+.  COMMAND K · MISSION CONTROL  .
+*  RAIL / SCROLL / CLICK  *
++  .  *  +  .  *  +  .  *
+.  CLICK A WORLD  .
+*  +  .  *  +  .  *  +  .  *
+.  *  .</pre>
+        <span class="sol-rock__text" aria-hidden="true">
+          <b>Navigation</b>
+          <span>Click a world to warp</span>
+          <span>Move through the name to pull its stars</span>
+          <span>Command K · Mission control</span>
+          <span>Rail / scroll / click</span>
+        </span>
+      </div>
+      <figcaption class="sr-only">Click a world. Move through the name to pull its stars. Command K opens mission control.</figcaption>
+    </figure>
+
+    <a class="sol-rock sol-rock--link" href="#work" data-world-jump="#work" aria-label="Flagship work">
+      <div class="sol-rock__frame" aria-hidden="true">
+        <pre class="sol-rock__fill">.  *  .
++  .  FLAGSHIP WORK  .  +
+.  ARES 1  ·  PPO / GNC  .
+*  GRIDEVAC AI  ·  ROUTING  *
++  SCHOLLECTIVE  ·  PLATFORM  +
+.  AVIONICS  ·  TELEMETRY  .
+*  OPEN PORTFOLIO  →  *
++  .  *  +  .  *  +  .  *
+.  FLAGSHIP WORK  .
+.  *  .</pre>
+        <span class="sol-rock__text" aria-hidden="true">
+          <b>Flagship work</b>
+          <span>Ares 1 · PPO / GNC</span>
+          <span>GridEvac AI · Routing</span>
+          <span>Schollective · Platform</span>
+          <span>Avionics · Telemetry</span>
+          <span class="sol-rock__open">Open portfolio →</span>
+        </span>
+      </div>
+    </a>
+  </div>
+
+  <a class="sol-work" href="#work" data-world-jump="#work">
+    <span class="sol-work__kick">Flagship work</span>
+    <span class="sol-work__name">Ares 1 · PPO / GNC</span>
+    <span class="sol-work__cue">Open portfolio <span aria-hidden="true">↗</span></span>
+  </a>
+
+  <button class="far-portal" id="farPortal" type="button" aria-label="Jump to the Deep Field solar system">
+    <span class="far-portal__system" aria-hidden="true">
+      <i class="far-portal__ring far-portal__ring--a"></i>
+      <i class="far-portal__ring far-portal__ring--b"></i>
+      <i class="far-portal__star"></i>
+      <i class="far-portal__planet far-portal__planet--a"></i>
+      <i class="far-portal__planet far-portal__planet--b"></i>
+      <i class="far-portal__planet far-portal__planet--c"></i>
+    </span>
+    <span class="far-portal__copy"><b>DEEP FIELD / 02</b><span>Jump the gap ↗</span></span>
+  </button>
 </section>
+
+  <div class="world" id="worldView" hidden>
+    <section class="world-hero" id="world" aria-labelledby="worldTitle">
+      <header class="world-hero__copy">
+        <p class="world-kicker"><span class="world-kicker__live" aria-hidden="true"></span><span>Deep Field / 02</span><span class="world-kicker__sep" aria-hidden="true">/</span><span class="world-kicker__sub">Second Star Archive</span></p>
+        <h1 class="world-title" id="worldTitle" tabindex="-1">The Record</h1>
+        <p class="world-lede">Everything after the landing, parked around a second star. Jump back from the Sol system in the corner whenever you want the overview.</p>
+      </header>
+      <span class="world-axis world-axis--l" aria-hidden="true">Sol → Second Star / Archive 02</span>
+      <span class="world-axis world-axis--r" aria-hidden="true">29.7604° N · 95.3698° W</span>
+
+      <div class="sol-station" id="solStation" aria-label="About Benjamin Wu">
+        <div class="sol-orbits" aria-hidden="true"><span class="sol-ring sol-ring--a"></span><span class="sol-ring sol-ring--b"></span><span class="sol-ring sol-ring--c"></span></div>
+        <div class="sol-bodies" aria-hidden="true">
+          <span class="sol-body sol-body--a"></span>
+          <span class="sol-body sol-body--b"></span>
+          <span class="sol-body sol-body--c"></span>
+          <span class="sol-body sol-body--d"></span>
+        </div>
+        <i class="sol-comet" aria-hidden="true"></i>
+        <div class="sol-star" aria-hidden="true"></div>
+        <i class="sol-companion" aria-hidden="true"></i>
+        <button class="sol-sat" type="button" data-sol-open="profile" aria-expanded="false" aria-controls="solInfo-profile" style="--sol-at:0%;--sol-d:52s"><span class="sol-sat__glyph" aria-hidden="true"></span><span class="sol-sat__label">Profile</span></button>
+        <button class="sol-sat" type="button" data-sol-open="academics" aria-expanded="false" aria-controls="solInfo-academics" style="--sol-at:20%;--sol-d:52s"><span class="sol-sat__glyph" aria-hidden="true"></span><span class="sol-sat__label">Academics</span></button>
+        <button class="sol-sat" type="button" data-sol-open="mission" aria-expanded="false" aria-controls="solInfo-mission" style="--sol-at:40%;--sol-d:52s"><span class="sol-sat__glyph" aria-hidden="true"></span><span class="sol-sat__label">Mission</span></button>
+        <button class="sol-sat" type="button" data-sol-open="signals" aria-expanded="false" aria-controls="solInfo-signals" style="--sol-at:60%;--sol-d:52s"><span class="sol-sat__glyph" aria-hidden="true"></span><span class="sol-sat__label">Signals</span></button>
+        <button class="sol-sat" type="button" data-sol-open="links" aria-expanded="false" aria-controls="solInfo-links" style="--sol-at:80%;--sol-d:52s"><span class="sol-sat__glyph" aria-hidden="true"></span><span class="sol-sat__label">Links</span></button>
+
+        <div class="sol-panel" id="solInfo" role="region" aria-label="Benjamin Wu details">
+          <button class="sol-panel__close" type="button" aria-label="Close details">×</button>
+          <section class="sol-info" id="solInfo-profile" data-sol-info="profile" aria-labelledby="solH-profile">
+            <h2 id="solH-profile">Profile</h2>
+            <p>Age 17 · Houston, TX · Carnegie Vanguard HS · Class of 2028.</p>
+            <p>Rising junior engineering software, hardware, and a body that survives the g-forces.</p>
+            <p><span class="sol-clock">Houston clock <b id="houstonClock">--:--:--</b></span> · 10 PM daily shutdown</p>
+          </section>
+          <section class="sol-info" id="solInfo-academics" data-sol-info="academics" aria-labelledby="solH-academics">
+            <h2 id="solH-academics">Academics</h2>
+            <p><strong>4.75 / 5.0</strong> weighted GPA · 15 AP courses · AP Scholar with Distinction.</p>
+            <p>External Linear Algebra, Multivariable Calculus, and Differential Equations.</p>
+          </section>
+          <section class="sol-info" id="solInfo-mission" data-sol-info="mission" aria-labelledby="solH-mission">
+            <h2 id="solH-mission">Mission</h2>
+            <p>Targeting <strong>astronautical / aerospace engineering</strong> at a frontier university, then GNC, propulsion, or autonomous space systems at NASA, SpaceX, or JPL.</p>
+            <p>Everything I build compounds toward the frontier.</p>
+          </section>
+          <section class="sol-info" id="solInfo-signals" data-sol-info="signals" aria-labelledby="solH-signals">
+            <h2 id="solH-signals">Signals</h2>
+            <ul class="sol-signals">
+              <li>NASA TAS Launch Pad · JSC 2026–27</li>
+              <li>Space Center U · 1st Place Overall</li>
+              <li>Sea Cadets · Seaman · PO1 coursework</li>
+              <li>Ares 1 · JEI manuscript in prep</li>
+              <li>EMERGE Scholars · Cohort Leader</li>
+              <li>HVA 16 White-Yari · CVHS Varsity</li>
+              <li>YMCA Lifeguard · ARC certified</li>
+            </ul>
+          </section>
+          <section class="sol-info" id="solInfo-links" data-sol-info="links" aria-labelledby="solH-links">
+            <h2 id="solH-links">Links</h2>
+            <div class="sol-links">
+              <a class="sol-link" href="#work" data-scroll>Flagship work</a>
+              <button class="sol-link" type="button" data-open-dossier>Dossier</button>
+              <button class="sol-link" type="button" data-open-cmd>Mission control ⌘K</button>
+              <a class="sol-link" href="https://wub796.github.io/research" target="_blank" rel="noopener">Ares 1 ↗</a>
+              <a class="sol-link" href="https://github.com/wub796" target="_blank" rel="noopener">GitHub ↗</a>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
 
 <!-- ============ MARQUEE ============ -->
 <div class="marquee" aria-hidden="true">
@@ -338,18 +456,12 @@
         </div>
       </div>
     </div>
+
   </div>
 </section>
 
 <!-- ============ 00 THE SYSTEM (orbital map — the site itself) ============ -->
 <section class="sec sys-sec" id="system">
-  <div class="wrap">
-    <header class="sec__head reveal flip3d">
-      <span class="planet" style="--pc:var(--p9)" aria-hidden="true"><span class="planet__ring"></span><span class="planet__orb"></span><span class="planet__num">00</span></span>
-      <span class="sec__num">00</span>
-      <div><h2 class="sec__title">The System</h2><p class="sec__label">This site is a solar system — every page is a planet · click to warp there</p></div>
-    </header>
-  </div>
   <div class="sys" aria-label="Site map as a solar system">
     <div class="sys__sun"><b>BEN</b><span>★</span></div>
     <a class="sys__planet" href="mission.html" data-warp style="--pc:var(--p1);--r:22%;--t:34s;--d:0s"><span class="sys__ring"></span><span class="sys__orb"></span><span class="sys__label">01 Mission</span></a>
@@ -395,17 +507,29 @@
 <footer class="foot">
   <div class="foot__giant" aria-hidden="true">BEN WU<sup>*</sup></div>
   <div class="wrap foot__in">
-    <div class="foot__nav">
-      <a href="deadlines.html" data-warp class="fn__prev"><span class="fn__k">← previous body</span><span class="fn__t">Deadlines</span></a>
-      <a href="mission.html" data-warp class="fn__next"><span class="fn__k">next body →</span><span class="fn__t">Mission</span></a>
-    </div>
     <p class="foot__sol"><a href="index.html" data-warp>↺ return to sol</a></p>
     <p class="foot__line">Benjamin Xianming Wu — <span class="dim">Carnegie Vanguard HS · Houston, TX · est. 2009</span></p>
     <p class="foot__sub">Aggregated from the Second Brain vault · smooth scrolling by <a href="https://github.com/darkroomengineering/lenis" target="_blank" rel="noopener">Lenis</a> · animations by <a href="https://github.com/greensock/GSAP" target="_blank" rel="noopener">GSAP</a> · effects inspired by <a href="https://github.com/DavidHDev/react-bits" target="_blank" rel="noopener">React Bits</a> · design language inspired by <a href="https://www.igloo.inc/" target="_blank" rel="noopener">igloo.inc</a>, <a href="https://buttermax.net/" target="_blank" rel="noopener">buttermax.net</a> &amp; the GSAP-Awwwards milk-tea system · 1% better every week.</p>
   </div>
 </footer>
+  </div>
 </main>
 
+<button class="sol-return" id="solReturn" type="button" hidden aria-label="Return to the Sol landing">
+  <span class="sol-return__orb" aria-hidden="true"></span>
+  <span class="sol-return__label">SOL / 01</span>
+  <span class="sol-return__title">Return to the landing <i>↩</i></span>
+</button>
+<div class="jump" id="spaceJump" aria-hidden="true">
+  <span class="jump__tunnel"></span>
+  <span class="jump__stars"></span>
+  <span class="jump__iris"></span>
+  <span class="jump__status">SOL → DEEP FIELD / 02</span>
+  <span class="jump__label">DEEP FIELD // JUMP</span>
+  <span class="jump__meter"><i></i></span>
+</div>
+
+<script type="module" src="https://www.ascii-magic.com/ascii/ascii.js"></script>
 <script src="vendor/lenis.min.js"></script>
 <script src="vendor/anime.min.js"></script>
 <script src="vendor/gsap.min.js"></script>

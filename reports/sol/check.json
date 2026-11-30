@@ -1,0 +1,280 @@
+{
+  "at": "2026-11-30T03:48:49.981Z",
+  "environment": "Headless Chrome 1440×1000, real CDP input, port 9228",
+  "checks": [
+    {
+      "name": "The top nav is gone from the document",
+      "pass": true
+    },
+    {
+      "name": "The fixed Dossier / Command cluster is suppressed on Sol",
+      "pass": true
+    },
+    {
+      "name": "The star-particle name has ink at rest",
+      "pass": true,
+      "detail": {
+        "ink": 2245
+      }
+    },
+    {
+      "name": "The particle field holds its rest positions while the orbits move",
+      "pass": true,
+      "detail": {
+        "ink": 2245,
+        "maxOffset": 0,
+        "pulls": 19
+      }
+    },
+    {
+      "name": "The settled name keeps its warp in step with the orbiting system",
+      "pass": true,
+      "detail": {
+        "before": "3233644:850088",
+        "after": "3345554:880943"
+      }
+    },
+    {
+      "name": "The orbit rail announces every world by name",
+      "pass": true,
+      "detail": "SOL | 01 · Mission | 02 · Studies | 03 · College | 04 · Applications | 05 · Extracurriculars | 06 · Schedule | 07 · Meal | 08 · Training | 09 · Deadlines"
+    },
+    {
+      "name": "Rail focus introduces and previews the matching world",
+      "pass": true,
+      "detail": {
+        "on": true,
+        "name": "College"
+      }
+    },
+    {
+      "name": "The landing exposes one legible path to the work",
+      "pass": true,
+      "detail": {
+        "x": 160,
+        "y": 944,
+        "w": 208,
+        "h": 66
+      }
+    },
+    {
+      "name": "Pointer movement deforms the name field",
+      "pass": true,
+      "detail": {
+        "after": "4316474:1423889"
+      }
+    },
+    {
+      "name": "Particles spring home after the pointer leaves",
+      "pass": true,
+      "detail": {
+        "maxOffset": 0,
+        "ink": 2271
+      }
+    },
+    {
+      "name": "Clicking the name bursts the star cursor into a nebula",
+      "pass": true,
+      "detail": {
+        "before": "998017436:998017436",
+        "after": "1464102:999896888"
+      }
+    },
+    {
+      "name": "Clicking the name scatters instead of navigating",
+      "pass": true
+    },
+    {
+      "name": "The landing exposes a clickable Deep Field portal",
+      "pass": true,
+      "detail": {
+        "x": 1298,
+        "y": 871,
+        "w": 173,
+        "h": 209
+      }
+    },
+    {
+      "name": "The portal plays the space-jump overlay",
+      "pass": true
+    },
+    {
+      "name": "The Deep Field view opens its own solar system",
+      "pass": true
+    },
+    {
+      "name": "A satellite opens exactly its own section",
+      "pass": true,
+      "detail": {
+        "expanded": "true",
+        "controls": "solInfo-signals",
+        "openSections": [
+          "signals"
+        ],
+        "focus": "sol-panel__close",
+        "visibility": "visible",
+        "text": 241
+      }
+    },
+    {
+      "name": "The satellite reports expanded state and controls",
+      "pass": true,
+      "detail": {
+        "expanded": "true",
+        "controls": "solInfo-signals"
+      }
+    },
+    {
+      "name": "The reading panel is visible and takes focus",
+      "pass": true,
+      "detail": {
+        "visibility": "visible",
+        "focus": "sol-panel__close"
+      }
+    },
+    {
+      "name": "Escape closes the panel and restores focus to its satellite",
+      "pass": true,
+      "detail": {
+        "expanded": "false",
+        "focus": "signals",
+        "hidden": 0
+      }
+    },
+    {
+      "name": "The parked Sol system plays the return jump",
+      "pass": true
+    },
+    {
+      "name": "The landing returns with its hero and portal",
+      "pass": true
+    },
+    {
+      "name": "A clickable planet is exposed through the hero copy",
+      "pass": true,
+      "detail": {
+        "slug": "mission",
+        "name": "Mission",
+        "role": "Purpose and direction",
+        "flag": "",
+        "num": "01",
+        "x": 877.8163447580207,
+        "y": 589.6496268302649,
+        "disc": 47.41763983980013,
+        "r": 64.01381378373019
+      }
+    },
+    {
+      "name": "Hovering a planet publishes the WARP lock",
+      "pass": true,
+      "detail": "mission"
+    },
+    {
+      "name": "Hovering a planet introduces it before the warp",
+      "pass": true,
+      "detail": {
+        "on": true,
+        "name": "Mission",
+        "role": "Purpose and direction"
+      }
+    },
+    {
+      "name": "The HUD names the planet under the cursor",
+      "pass": true,
+      "detail": "<b>WARP //</b> MISSION"
+    },
+    {
+      "name": "A real planet click lands on that planet page",
+      "pass": true,
+      "detail": {
+        "planet": "mission",
+        "path": "/mission.html",
+        "nav": false,
+        "tools": "flex"
+      }
+    },
+    {
+      "name": "Planet pages keep the fixed chrome and no top nav",
+      "pass": true,
+      "detail": {
+        "planet": "mission",
+        "path": "/mission.html",
+        "nav": false,
+        "tools": "flex"
+      }
+    },
+    {
+      "name": "A focused planet page exposes another planet to click",
+      "pass": true,
+      "detail": {
+        "slug": "schedule",
+        "name": "Schedule",
+        "role": "A day in the system",
+        "flag": "",
+        "num": "06",
+        "x": 444.258028952364,
+        "y": 639.2173107849685,
+        "disc": 52.891306189096305,
+        "r": 71.40326335528002
+      }
+    },
+    {
+      "name": "Hovering another planet from a focused page publishes the WARP lock",
+      "pass": true,
+      "detail": "schedule"
+    },
+    {
+      "name": "Clicking another planet while one is focused navigates to it",
+      "pass": true,
+      "detail": {
+        "planet": "schedule",
+        "path": "/schedule.html"
+      }
+    },
+    {
+      "name": "Sol rebuilds its field after an SPA round trip",
+      "pass": true,
+      "detail": {
+        "ink": 2086
+      }
+    },
+    {
+      "name": "Reduced motion shows the real name instead of the canvas",
+      "pass": true,
+      "detail": {
+        "motion": false,
+        "canvas": "none",
+        "width": 1378,
+        "text": "BENJAMIN WU",
+        "portal": "block"
+      }
+    },
+    {
+      "name": "Reduced motion still exposes the Deep Field portal",
+      "pass": true,
+      "detail": {
+        "portal": "block"
+      }
+    },
+    {
+      "name": "Reduced motion skips the jump but opens the second solar system",
+      "pass": true,
+      "detail": {
+        "sats": true,
+        "title": true,
+        "jump": false
+      }
+    },
+    {
+      "name": "No runtime exceptions",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "No console errors",
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "failures": []
+}

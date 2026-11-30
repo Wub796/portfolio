@@ -1,6 +1,6 @@
 {
-  "at": "2026-10-16T03:34:21.259Z",
-  "environment": "Headless Chrome 1440x1000, real CDP input, port 9227",
+  "at": "2026-11-29T19:34:51.373Z",
+  "environment": "Headless Chrome 1440x1000, real CDP input, port 9229",
   "checks": [
     {
       "name": "Meta+K opens Mission Control with commands listed",
@@ -237,7 +237,7 @@
       "detail": {
         "cols": 1,
         "fits": true,
-        "overflow": -15,
+        "overflow": 0,
         "header": "TELEMETRY // EARTH → MAR"
       }
     },

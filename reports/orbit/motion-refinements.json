@@ -56,7 +56,7 @@
     {
       "name": "Close releases the modal by its 560ms fallback",
       "pass": true,
-      "detail": 563
+      "detail": 543
     },
     {
       "name": "Enabling reduced motion completes an in-flight close",
@@ -147,8 +147,8 @@
   ],
   "failures": [],
   "measurements": {
-    "revealMs": 434,
-    "closeMs": 563,
+    "revealMs": 460,
+    "closeMs": 543,
     "idle": {
       "LayoutCount": 0,
       "LayoutDuration": 0,

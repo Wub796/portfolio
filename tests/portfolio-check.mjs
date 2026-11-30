@@ -87,7 +87,7 @@ try {
   await send('Page.enable'); await send('Runtime.enable'); await send('Network.enable');
   await send('Page.bringToFront');
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
-  await send('Page.navigate', { url: base + '/index.html?portfolio=' + Date.now() });
+  await send('Page.navigate', { url: base + '/index.html?world=1&portfolio=' + Date.now() });
   await wait(`document.readyState==='complete' && !!window.__scene3d`);
 
   /* ---------- 1. Command palette ---------- */
@@ -103,15 +103,19 @@ try {
   await key('Enter');
   await wait(`document.body.dataset.planet==='deadlines'`);
   check('Enter executes the highlighted command (SPA navigation)', true);
-  await ev(`document.querySelector('.nav__brand').click()`);
+  await ev(`document.querySelector('.rail__node[data-planet="sol"]').click()`);
   await wait(`document.body.dataset.planet==='sol'`);
+  await ev(`document.getElementById('farPortal').click()`);
+  await wait(`document.documentElement.classList.contains('is-world')`);
   await key('k', 4);
   await wait(`document.getElementById('bwCmdModal').classList.contains('is-open')`);
   await key('Escape');
   check('Escape closes the palette', await ev(`!document.getElementById('bwCmdModal').classList.contains('is-open')`));
 
   /* ---------- 2. Dossier modal ---------- */
-  await click('.hero__pill[data-open-dossier]');
+  await ev(`document.querySelector('[data-sol-open="links"]').click()`);
+  await wait(`document.getElementById('solInfo').classList.contains('is-open')`);
+  await click('.sol-link[data-open-dossier]');
   await wait(`document.getElementById('bwDossierModal').classList.contains('is-open')`);
   const dossier = await ev(`(()=>{const m=document.getElementById('bwDossierModal');return {sections:m.querySelectorAll('.bw-dossier__sec').length,items:m.querySelectorAll('.bw-dossier__list li').length,print:!!m.querySelector('#bwPrintDossier')}})()`);
   check('Dossier opens with all four sections and a print control', dossier.sections === 4 && dossier.items >= 16 && dossier.print, dossier);
@@ -237,7 +241,7 @@ try {
 
   /* ---------- 7. Reduced motion ---------- */
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-  await send('Page.navigate', { url: base + '/index.html?portfolio-reduced=' + Date.now() });
+  await send('Page.navigate', { url: base + '/index.html?world=1&portfolio-reduced=' + Date.now() });
   await wait(`document.readyState==='complete'`);
   await ev(`document.getElementById('airbrakeCanvas').scrollIntoView({behavior:'instant',block:'center'})`);
   await sleep(400);
@@ -263,7 +267,7 @@ try {
      Not a screen-reader run: what is asserted is the contract a screen reader
      consumes — roles, names, and states that are actually wired to behaviour. */
   await send('Emulation.setEmulatedMedia', { features: [] });
-  await send('Page.navigate', { url: base + '/index.html?portfolio-a11y=' + Date.now() });
+  await send('Page.navigate', { url: base + '/index.html?world=1&portfolio-a11y=' + Date.now() });
   await wait(`document.readyState==='complete'`);
   await key('k', 4);
   await wait(`document.getElementById('bwCmdModal').classList.contains('is-open')`);
@@ -296,7 +300,7 @@ try {
 
   /* ---------- 9. Mobile layout ---------- */
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
-  await send('Page.navigate', { url: base + '/index.html?portfolio-mobile=' + Date.now() });
+  await send('Page.navigate', { url: base + '/index.html?world=1&portfolio-mobile=' + Date.now() });
   await wait(`document.readyState==='complete'`);
   await ev(`document.getElementById('airbrakeCanvas').scrollIntoView({behavior:'instant',block:'center'})`);
   await sleep(600);
@@ -312,7 +316,7 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
 
   /* ---------- 10. Custom cursor on newly added modals, inputs & controls ---------- */
-  await send('Page.navigate', { url: base + '/index.html?portfolio-cursor=' + Date.now() });
+  await send('Page.navigate', { url: base + '/index.html?world=1&portfolio-cursor=' + Date.now() });
   await wait(`document.readyState==='complete'&&document.body.classList.contains('has-cursor')`);
   await key('k', 4);
   await wait(`document.getElementById('bwCmdModal').classList.contains('is-open')`);

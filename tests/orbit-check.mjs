@@ -43,7 +43,8 @@ try {
     if (page === 'schedule' && i === 0) { await click('#modeSummer'); content.toggle = await evaluate(`document.querySelector('#tableSchool').hidden&&!document.querySelector('#tableSummer').hidden`); await click('#modeSchool'); }
     if (page === 'training' && i === 0) { await click('#modeHome'); content.toggle = await evaluate(`document.querySelector('#progGym').hidden&&!document.querySelector('#progHome').hidden`); await click('#modeGym'); }
     if (page === 'deadlines') {
-     content.countdownBefore = await evaluate(`document.querySelector('.dl-card__count').textContent`); await pause(1400); content.countdownAfter = await evaluate(`document.querySelector('.dl-card__count').textContent`); if(content.countdownBefore===content.countdownAfter)throw Error('countdown did not tick');
+     const liveCount = `(()=>{const s=[...document.querySelectorAll('.dl-card__status[data-target]')].find(n=>Number(n.dataset.target)>Date.now()+60000);return s?s.closest('.dl-card').querySelector('.dl-card__count').textContent:''})()`;
+     content.countdownBefore = await evaluate(liveCount); await pause(1400); content.countdownAfter = await evaluate(liveCount); if(!content.countdownBefore||content.countdownBefore===content.countdownAfter)throw Error('countdown did not tick');
      await key('/'); content.searchFocus = await evaluate(`document.activeElement.id==='dlSearch'`);
      await send('Input.insertText', { text: 'zzzz-no-program' }); await pause(800); content.emptyState = await evaluate(`!document.querySelector('#dlEmpty').hidden&&document.querySelectorAll('.dl-card:not(.is-filtered)').length===0`);
      await key('Escape'); content.searchCleared = await evaluate(`document.querySelector('#dlSearch').value===''&&!document.querySelector('.orb__panel').hidden`);

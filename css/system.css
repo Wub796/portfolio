@@ -1,0 +1,1154 @@
+/* SOL — the immersive hero, its satellite station, and the shared chrome. */
+
+/* ---------- the hero shell ---------- */
+body[data-planet="sol"] {
+  background:
+    radial-gradient(90% 70% at 76% 20%, rgba(227, 164, 88, 0.16), transparent 52%),
+    radial-gradient(70% 60% at 12% 82%, rgba(127, 59, 45, 0.07), transparent 55%),
+    var(--bg);
+}
+.hero--sol {
+  background-image:
+    radial-gradient(circle at 18% 22%, color-mix(in srgb, #fffaf0 55%, transparent) 0 0.7px, transparent 1.1px),
+    radial-gradient(circle at 72% 64%, color-mix(in srgb, var(--accent) 42%, transparent) 0 0.65px, transparent 1px),
+    radial-gradient(circle at 44% 81%, color-mix(in srgb, var(--text) 34%, transparent) 0 0.8px, transparent 1.2px),
+    radial-gradient(circle at 88% 18%, color-mix(in srgb, #fffaf0 30%, transparent) 0 0.6px, transparent 1px);
+  background-size: 210px 190px, 330px 280px, 480px 390px, 160px 150px;
+  background-position: 0 0, 70px 50px, 150px 30px, 40px 110px;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(290px, 0.75fr);
+  align-items: center;
+  gap: clamp(1.5rem, 4vw, 4.5rem);
+  min-height: 100svh;
+  padding: clamp(4.6rem, 9vh, 6.5rem) var(--gutter) clamp(2.4rem, 6vh, 4rem);
+  overflow: hidden;
+  /* Ride with the system: the Sol camera recentred it 24vh below its old framing. */
+  --sol-lift: calc(24vh - 6rem);
+}
+
+.sol-stage {
+  position: relative;
+  min-height: clamp(430px, 64vh, 680px);
+}
+.sol-field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: none;
+  pointer-events: none;
+  z-index: 0;
+}
+html.sol-motion .sol-field { display: block; }
+/* On Sol the WebGL system sits between the particle name and the readable
+   chrome: planets cross the name, while facts and satellites stay on top. */
+body[data-planet="sol"] #scene3d { z-index: 1; }
+body[data-planet="sol"] main#top { z-index: auto; }
+body[data-planet="sol"] main#top > :not(.hero--sol) { position: relative; z-index: 2; }
+.sol-copy {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  min-height: inherit;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.9rem;
+  padding: clamp(1.2rem, 3vh, 2.4rem) 0 clamp(0.8rem, 2vh, 1.5rem);
+}
+.sol-name {
+  width: max-content;
+  max-width: none;
+  margin: 0 0 0 calc(2vw - var(--gutter));
+  font-family: var(--f-display);
+  font-weight: 700;
+  font-size: clamp(2.8rem, 17.6vw, 60rem);
+  line-height: 0.9;
+  letter-spacing: -0.045em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.sol-name span { display: inline; }
+/* ---------- asteroid field notes ---------- */
+.sol-rocks {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  transform: translateY(var(--sol-lift, 0));
+  pointer-events: none;
+}
+.sol-rock-dust {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.sol-rock-belt {
+  position: absolute;
+  right: 2%;
+  bottom: 4%;
+  z-index: 0;
+  max-width: none;
+  color: var(--accent);
+  opacity: 0.13;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+}
+@media (max-width: 940px) { .sol-rock-belt { display: none; } }
+.sol-rock {
+  position: absolute;
+  z-index: 1;
+  left: var(--x);
+  top: var(--y);
+  width: min(var(--w, 12rem), 34vw);
+  margin: 0;
+  pointer-events: auto;
+  will-change: transform;
+}
+.sol-rock--id {
+  --x: 54%; --y: 6%; --tilt: -6deg; --w: 12rem; --h: 8.7rem; --delay: -7s;
+}
+.sol-rock--hint {
+  --x: 18%; --y: 58%; --tilt: 4deg; --w: 9.8rem; --h: 7rem; --delay: -13s;
+}
+.sol-rock--link {
+  --x: 68%; --y: 57%; --tilt: -3deg; --w: 9.4rem; --h: 7.1rem; --delay: -3s;
+  pointer-events: auto;
+}
+.sol-rock__frame {
+  position: relative;
+  width: 100%;
+  height: var(--h, 7rem);
+  display: grid;
+  place-items: center;
+  transform: rotate(var(--tilt, 0deg));
+  transform-origin: 50% 55%;
+  animation: sol-tumble 22s ease-in-out var(--delay, 0s) infinite alternate;
+}
+.sol-rock__fill {
+  margin: 0;
+  color: color-mix(in srgb, var(--text) 82%, transparent);
+  font: 400 0.48rem/1.1 var(--f-mono);
+  letter-spacing: 0.01em;
+  text-align: center;
+  white-space: pre;
+  user-select: none;
+  pointer-events: none;
+  transform-origin: 50% 50%;
+  transition: opacity 0.28s var(--ease), filter 0.28s var(--ease), transform 0.34s var(--ease);
+}
+.sol-rock__fill.is-split span {
+  display: inline-block;
+  transition: transform 0.42s var(--ease) var(--d, 0ms), opacity 0.32s var(--ease) var(--d, 0ms);
+}
+.sol-rock--link { color: var(--text); text-decoration: none; cursor: pointer; }
+.sol-rock--link:hover .sol-rock__fill,
+.sol-rock--link:focus-visible .sol-rock__fill { color: var(--accent); }
+.sol-rock--link:focus-visible { outline: 1px dashed var(--accent); outline-offset: 0.55rem; }
+/* A hovered asteroid stops tumbling; js/sol.js parks its drift as well.
+   Its glyphs scatter and the same information returns as plain text. */
+.sol-rock:hover,
+.sol-rock--link:focus-visible { z-index: 3; }
+.sol-rock:hover .sol-rock__frame,
+.sol-rock--link:focus-visible .sol-rock__frame { animation-play-state: paused; }
+.sol-rock:hover .sol-rock__fill.is-split span,
+.sol-rock--link:focus-visible .sol-rock__fill.is-split span {
+  opacity: 0;
+  transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(var(--rot, 0deg)) scale(0.62);
+}
+.sol-rock:hover .sol-rock__fill:not(.is-split),
+.sol-rock--link:focus-visible .sol-rock__fill:not(.is-split) {
+  opacity: 0;
+  filter: blur(4px);
+  transform: scale(1.12);
+}
+.sol-rock__text {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  padding: 0 0.35rem;
+  color: var(--text);
+  font: 500 0.62rem/1.35 var(--f-mono);
+  letter-spacing: 0.03em;
+  text-align: center;
+  text-transform: uppercase;
+  text-shadow: 0 0 10px var(--bg), 0 0 3px var(--bg);
+  opacity: 0;
+  transform: translateY(4px);
+  filter: blur(2px);
+  pointer-events: none;
+  transition: opacity 0.24s var(--ease), transform 0.34s var(--ease), filter 0.28s var(--ease);
+}
+.sol-rock__text b { color: var(--accent); font-weight: 700; letter-spacing: 0.1em; }
+.sol-rock__text .sol-rock__open {
+  margin-top: 0.16rem;
+  padding-top: 0.18rem;
+  border-top: 1px dashed var(--line-strong);
+  color: var(--accent);
+  font-weight: 700;
+}
+.sol-rock:hover .sol-rock__text,
+.sol-rock--link:focus-visible .sol-rock__text { opacity: 1; transform: none; filter: none; }
+
+/* ---------- world preview plate ---------- */
+.sol-peek {
+  position: fixed;
+  left: clamp(9rem, var(--peek-x, 50vw), calc(100vw - 9rem));
+  top: var(--peek-y, 40vh);
+  z-index: 4;
+  display: grid;
+  gap: 0.14rem;
+  width: max-content;
+  min-width: 10.5rem;
+  max-width: min(15rem, calc(100vw - 2rem));
+  padding: 0.55rem 0.68rem 0.6rem;
+  border: 1.5px solid var(--text);
+  border-radius: 0.6rem;
+  background: color-mix(in srgb, var(--panel) 96%, transparent);
+  box-shadow: 3px 3px 0 var(--text);
+  color: var(--text);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, calc(-100% - 0.4rem));
+  transition: opacity 0.16s var(--ease), transform 0.16s var(--ease), visibility 0s linear 0.16s;
+}
+.sol-peek.is-on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.16s var(--ease), transform 0.16s var(--ease), visibility 0s;
+}
+.sol-peek[data-side="below"] { transform: translate(-50%, 0.4rem); }
+.sol-peek__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  font-family: var(--f-mono);
+  font-size: 0.46rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.sol-peek__top b { color: var(--accent); }
+.sol-peek__top i { color: var(--dim); font-style: normal; }
+.sol-peek__top i.is-flag { color: var(--accent); }
+.sol-peek__name {
+  font-family: var(--f-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+}
+.sol-peek__role {
+  color: var(--muted);
+  font-family: var(--f-mono);
+  font-size: 0.5rem;
+  line-height: 1.5;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.sol-peek__open {
+  margin-top: 0.18rem;
+  padding-top: 0.26rem;
+  border-top: 1px dashed var(--line-strong);
+  color: var(--accent);
+  font-family: var(--f-mono);
+  font-size: 0.48rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* ---------- one clear path to the work ---------- */
+.sol-work {
+  position: fixed;
+  left: var(--gutter);
+  bottom: max(1.4rem, env(safe-area-inset-bottom));
+  z-index: 5;
+  display: grid;
+  gap: 0.06rem;
+  min-width: 13rem;
+  padding: 0.62rem 0.8rem 0.66rem;
+  border: 1.5px solid var(--text);
+  border-radius: 0.7rem;
+  background: color-mix(in srgb, var(--panel) 96%, transparent);
+  box-shadow: 4px 4px 0 var(--text);
+  color: var(--text);
+  text-decoration: none;
+  font-family: var(--f-mono);
+  text-transform: uppercase;
+  transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+.sol-work:hover,
+.sol-work:focus-visible {
+  border-color: var(--accent);
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--accent);
+}
+.sol-work__kick { color: var(--accent); font-size: 0.48rem; font-weight: 700; letter-spacing: 0.18em; }
+.sol-work__name { font-size: 0.62rem; font-weight: 600; letter-spacing: 0.08em; }
+.sol-work__cue { margin-top: 0.18rem; color: var(--muted); font-size: 0.48rem; letter-spacing: 0.12em; }
+@keyframes sol-tumble {
+  from { transform: rotate(var(--tilt, 0deg)); }
+  to { transform: rotate(calc(var(--tilt, 0deg) + 2.5deg)); }
+}
+
+html.sol-motion .sol-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- station ---------- */
+.sol-station {
+  position: relative;
+  justify-self: center;
+  width: min(100%, clamp(300px, 32vw, 430px));
+  margin-right: clamp(1rem, 2.5vw, 3rem);
+  z-index: 3; /* above the marquee, below the fixed chrome */
+  /* The orbit field is a window onto the live system: only the satellites and
+     the reading panel take pointer events, so planets stay clickable in the
+     empty space between them. */
+  pointer-events: none;
+}
+.sol-sat, .sol-panel { pointer-events: auto; }
+html.sol-ready .sol-station { aspect-ratio: 1; }
+.sol-bodies {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+html:not(.sol-ready) .sol-bodies { display: none; }
+.sol-body {
+  position: absolute;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 27%, rgba(255,255,255,.5), transparent 34%), radial-gradient(circle at 55% 62%, var(--accent), #4a321f);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 48%, transparent), 0 0 18px color-mix(in srgb, var(--accent) 34%, transparent);
+}
+.sol-body--a { left: 18%; top: 31%; width: 8.5%; }
+.sol-body--b { right: 14%; top: 25%; width: 5.8%; background: radial-gradient(circle at 32% 27%, rgba(255,255,255,.6), transparent 34%), radial-gradient(circle at 55% 62%, var(--p5), #4a321f); }
+.sol-body--b::after { content: ""; position: absolute; inset: -22% -42%; border: 1px solid color-mix(in srgb, var(--accent) 52%, transparent); border-radius: 50%; transform: rotate(-18deg); }
+.sol-body--c { right: 20%; bottom: 24%; width: 4%; background: radial-gradient(circle at 32% 27%, rgba(255,255,255,.45), transparent 34%), radial-gradient(circle at 55% 62%, var(--p8), #4a321f); }
+.sol-body--d { left: 24%; bottom: 20%; width: 2.8%; background: radial-gradient(circle at 32% 27%, rgba(255,255,255,.5), transparent 34%), radial-gradient(circle at 55% 62%, var(--p2), #4a321f); }
+
+.sol-star {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: clamp(72px, 8.6vw, 112px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 36%, #fffaf0 0 8%, #e3a458 36%, rgba(162, 104, 51, 0.18) 62%, transparent 72%);
+  box-shadow: 0 0 32px rgba(227, 164, 88, 0.55), 0 0 90px rgba(227, 164, 88, 0.22);
+  animation: sol-star-breathe 7s ease-in-out infinite;
+  pointer-events: none;
+}
+.sol-star::before,
+.sol-star::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  background: var(--text);
+  clip-path: polygon(50% 0, 56% 44%, 100% 50%, 56% 56%, 50% 100%, 44% 56%, 0 50%, 44% 44%);
+  width: 160%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  opacity: 0.75;
+  mix-blend-mode: multiply;
+}
+.sol-star::after {
+  width: 220%;
+  opacity: 0.25;
+  transform: translate(-50%, -50%) rotate(45deg) scale(0.7);
+  animation: sol-star-turn-back 120s linear infinite;
+}
+.sol-star::before { animation: sol-star-turn 90s linear infinite; }
+@keyframes sol-star-breathe { 0%,100%{filter:brightness(1);scale:1} 50%{filter:brightness(1.12) saturate(1.06);scale:1.035} }
+@keyframes sol-star-turn { from{transform:translate(-50%,-50%) rotate(0deg)} to{transform:translate(-50%,-50%) rotate(360deg)} }
+@keyframes sol-star-turn-back { from{transform:translate(-50%,-50%) rotate(45deg) scale(.7)} to{transform:translate(-50%,-50%) rotate(-315deg) scale(.7)} }
+.sol-orbits {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.sol-ring {
+  position: absolute;
+  inset: 8% 11%;
+  border: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+  border-radius: 50%;
+  transform: rotate(-17deg);
+}
+.sol-ring--b {
+  inset: -2% 1%;
+  border-style: dotted;
+  opacity: 0.45;
+  transform: rotate(13deg);
+}
+.sol-ring--c { inset: 39% 30%; border-style: dotted; opacity: 0.6; transform: none; }
+.sol-orbits::before {
+  content: ""; position: absolute; inset: -6%; border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--accent) 50%, transparent) 0 0.5deg, transparent 0.5deg 5deg);
+  -webkit-mask-image: radial-gradient(circle, transparent 0 88%, #000 88.4% 89.6%, transparent 90%);
+  mask-image: radial-gradient(circle, transparent 0 88%, #000 88.4% 89.6%, transparent 90%);
+  animation: sol-chart-turn 160s linear infinite;
+}
+.sol-orbits::after {
+  content: ""; position: absolute; inset: 4%; border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 82%, color-mix(in srgb, var(--accent) 16%, transparent) 94%, transparent 100%);
+  -webkit-mask-image: radial-gradient(circle, transparent 0 18%, #000 44%, transparent 78%);
+  mask-image: radial-gradient(circle, transparent 0 18%, #000 44%, transparent 78%);
+  animation: sol-chart-sweep 24s linear infinite;
+}
+@keyframes sol-chart-turn { to { transform: rotate(1turn); } }
+@keyframes sol-chart-sweep { to { transform: rotate(1turn); } }
+.sol-companion {
+  position: absolute; left: 0; top: 0; width: 10px; height: 10px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff9ec 0 20%, var(--accent) 62%, #5b3920 100%);
+  box-shadow: 0 0 10px var(--accent), 0 0 26px color-mix(in srgb, var(--accent) 52%, transparent);
+  offset-path: ellipse(20% 11% at 50% 50%); offset-rotate: 0deg;
+  animation: sol-binary 19s linear infinite; pointer-events: none;
+}
+.sol-comet {
+  position: absolute; left: 0; top: 0; width: clamp(20px, 3vw, 34px); height: 2px; border-radius: 999px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 70%, #fffaf0));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 55%, transparent);
+  offset-path: ellipse(46% 40% at 50% 50%); offset-rotate: auto; opacity: 0;
+  animation: sol-comet 21s linear infinite 4s; pointer-events: none;
+}
+.sol-comet::after { content: ""; position: absolute; right: -1px; top: 50%; width: 5px; height: 5px; border-radius: 50%; background: #fff8e8; box-shadow: 0 0 8px 2px var(--accent); transform: translateY(-50%); }
+@keyframes sol-binary { to { offset-distance: 100%; } }
+@keyframes sol-comet {
+  0% { offset-distance: 0%; opacity: 0; }
+  4% { opacity: 0.85; }
+  22% { opacity: 0.85; }
+  36%, 100% { offset-distance: 100%; opacity: 0; }
+}
+html:not(.sol-ready) .sol-star,
+html:not(.sol-ready) .sol-orbits,
+html:not(.sol-ready) .sol-companion,
+html:not(.sol-ready) .sol-comet { display: none; }
+
+.sol-sat {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: max-content;
+  max-width: 8.5rem;
+  height: 44px;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0 0.6rem;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  box-shadow: 3px 3px 0 var(--text);
+  color: var(--text);
+  cursor: pointer;
+  offset-path: ellipse(var(--sol-rx, 30%) var(--sol-ry, 29%) at 50% 50%);
+  offset-distance: var(--sol-at, 0%);
+  offset-rotate: 0deg;
+  animation: sol-orbit var(--sol-d, 36s) linear infinite;
+  transition: background 0.2s var(--ease), border-color 0.2s var(--ease), color 0.2s var(--ease), box-shadow 0.2s var(--ease), opacity 0.25s var(--ease);
+}
+html.sol-ready .sol-sat { display: inline-flex; }
+.sol-sat:hover,
+.sol-sat:focus-visible {
+  animation-play-state: paused;
+  border-color: var(--accent);
+  background: var(--panel);
+  box-shadow: 4px 4px 0 var(--accent);
+}
+.sol-sat.is-open {
+  animation-play-state: paused;
+  border-color: var(--accent);
+  background: var(--panel);
+  color: var(--accent);
+}
+.sol-sat__glyph {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+  animation: sol-beacon 4.6s ease-out infinite;
+}
+.sol-sat:nth-of-type(2) .sol-sat__glyph { animation-delay: 0.9s; }
+.sol-sat:nth-of-type(3) .sol-sat__glyph { animation-delay: 1.8s; }
+.sol-sat:nth-of-type(4) .sol-sat__glyph { animation-delay: 2.7s; }
+.sol-sat:nth-of-type(5) .sol-sat__glyph { animation-delay: 3.6s; }
+@keyframes sol-beacon {
+  0%, 60%, 100% { box-shadow: 0 0 8px var(--accent); }
+  68% { box-shadow: 0 0 8px var(--accent), 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
+  78% { box-shadow: 0 0 8px var(--accent), 0 0 0 6px transparent; }
+}
+.sol-sat__label {
+  font-family: var(--f-mono);
+  font-size: 0.56rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.sol-station[data-open] .sol-sat { animation-play-state: paused; opacity: 0.42; }
+.sol-station[data-open] .sol-sat.is-open { opacity: 1; }
+@keyframes sol-orbit {
+  from { offset-distance: var(--sol-at, 0%); }
+  to { offset-distance: calc(var(--sol-at, 0%) + 100%); }
+}
+
+/* ---------- satellite reading panel ---------- */
+.sol-panel {
+  position: relative;
+  margin-top: 1rem;
+  padding: 1.1rem 1.2rem;
+  border: 2px solid var(--text);
+  border-radius: 1rem;
+  background: var(--panel);
+  box-shadow: 6px 6px 0 var(--text);
+  color: var(--text);
+}
+html.sol-ready .sol-panel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 8;
+  width: min(390px, 96%);
+  max-height: min(72vh, 520px);
+  overflow: auto;
+  margin: 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate(-50%, calc(-50% + 10px)) scale(0.94);
+  transition: opacity 0.18s var(--ease), transform 0.32s var(--ease), visibility 0s linear 0.32s;
+}
+html.sol-ready .sol-panel.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translate(-50%, -50%) scale(1);
+  transition: opacity 0.2s var(--ease), transform 0.32s var(--ease), visibility 0s;
+}
+.sol-panel__close {
+  display: none;
+  position: sticky;
+  top: 0;
+  float: right;
+  width: 44px;
+  height: 44px;
+  margin: -0.3rem -0.3rem 0.4rem 0.6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 2;
+}
+html.sol-ready .sol-panel__close { display: grid; place-items: center; }
+.sol-panel__close:hover { border-color: var(--accent); color: var(--accent); }
+.sol-info + .sol-info { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.sol-info[hidden] { display: none; }
+html.sol-ready .sol-info:not([hidden]) { animation: sol-info-in 0.18s var(--ease) both; }
+@keyframes sol-info-in {
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: none; }
+}
+.sol-info h2 {
+  margin: 0 0 0.6rem;
+  font-family: var(--f-display);
+  font-size: clamp(1.2rem, 2vw, 1.55rem);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+.sol-info p {
+  margin: 0 0 0.55rem;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+.sol-info p:last-child { margin-bottom: 0; }
+.sol-info strong { color: var(--text); font-weight: 600; }
+.sol-clock {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  font-family: var(--f-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.sol-clock b { color: var(--accent); font-weight: 700; }
+.sol-signals {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sol-signals li {
+  position: relative;
+  padding-left: 1rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.sol-signals li::before {
+  content: "✦";
+  position: absolute;
+  left: 0;
+  color: var(--accent);
+  font-size: 0.6rem;
+}
+.sol-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.2rem;
+}
+.sol-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--f-mono);
+  font-size: 0.58rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.2s var(--ease), border-color 0.2s var(--ease), color 0.2s var(--ease);
+}
+.sol-link:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.sol-info .sol-links a.sol-link:hover { color: var(--on-accent); }
+
+/* ---------- shared fixed chrome ---------- */
+.nav__tools {
+  position: fixed;
+  top: max(1rem, env(safe-area-inset-top));
+  right: var(--gutter);
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+body[data-planet="sol"] .nav__tools { display: none; }
+.nav__cmd-btn kbd { text-transform: none; }
+body[data-planet="deadlines"] .nav__tools .nav__cv-btn,
+body[data-planet="deadlines"] .nav__tools .nav__cmd-btn {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text);
+}
+.nav__tools .nav__cv-btn,
+.nav__tools .nav__cmd-btn { min-height: 44px; height: 44px; }
+@media (hover: none) {
+  .nav__cmd-btn kbd { display: none; }
+  .nav__cmd-btn kbd + span::after { content: "Worlds"; }
+}
+
+/* ---------- responsive ---------- */
+@media (max-width: 940px) {
+  .hero--sol {
+    grid-template-columns: 1fr;
+    gap: 0.4rem;
+    padding-top: clamp(3rem, 7vh, 4.5rem);
+    align-content: center;
+    --sol-lift: 0rem;
+  }
+  .sol-stage { min-height: clamp(360px, 48svh, 460px); }
+  .sol-station { width: min(78vw, 340px); margin: 0.4rem auto 0; }
+  /* Field notes settle into a readable stack under the name. */
+  .sol-rocks {
+    position: static;
+    display: grid;
+    gap: 0.7rem;
+    width: min(100%, 30rem);
+    margin: 0.5rem auto 0;
+  }
+  .sol-rock {
+    position: relative;
+    left: auto;
+    top: auto;
+    display: block;
+    width: min(var(--w, 12rem), 80vw);
+    max-width: none;
+    margin-inline: auto;
+    transform: none !important;
+  }
+  .sol-rock-dust { display: none; }
+  .sol-rock__frame { width: 100%; animation: none; }
+  .sol-work { position: static; width: min(100%, 20rem); margin: 0.6rem auto 0; box-shadow: 3px 3px 0 var(--text); }
+  html.sol-ready .sol-station { --sol-ry: 25%; }
+  html.sol-ready .sol-panel {
+    position: fixed;
+    left: var(--gutter);
+    right: var(--gutter);
+    top: auto;
+    bottom: max(1rem, env(safe-area-inset-bottom));
+    width: auto;
+    max-height: 72dvh;
+    transform: translate3d(0, 12px, 0) scale(0.98);
+  }
+  html.sol-ready .sol-panel.is-open { transform: none; }
+}
+@media (max-width: 760px) {
+  /* Phones: the real heading is the title. The particle field is skipped in
+     JS and hidden here; the system becomes the backdrop beneath the band. */
+  html.sol-motion .sol-field { display: none; }
+  .hero--sol {
+    align-content: start;
+    gap: 1rem;
+    padding-top: clamp(4.4rem, 11vh, 5.6rem);
+    padding-bottom: clamp(2rem, 6vh, 3rem);
+    --sol-lift: 0rem;
+  }
+  .sol-stage { min-height: 0; }
+  .sol-copy { display: block; height: auto; min-height: 0; padding: 0; }
+  .sol-name,
+  html.sol-motion .sol-name {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    clip: auto;
+    border: 0;
+    font-size: clamp(2.5rem, 14.8vw, 5.6rem);
+    line-height: 0.86;
+    letter-spacing: -0.05em;
+    white-space: nowrap;
+  }
+  .sol-rocks { margin-top: 1.1rem; }
+  .sol-work { margin-top: 0.15rem; }
+  .sol-peek { min-width: 9.5rem; }
+}
+@media (max-width: 560px) {
+  .sol-sat { max-width: 7.2rem; height: 44px; padding: 0 0.5rem; }
+  .sol-sat__label { font-size: 0.52rem; }
+  .sol-panel { padding: 1rem; }
+}
+@media (max-width: 380px) {
+  .sol-station { width: min(86vw, 340px); }
+  .sol-sat { gap: 0.25rem; padding: 0 0.35rem; }
+  .sol-sat__label { font-size: 0.46rem; letter-spacing: 0.08em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.sol-motion .sol-field { display: none; }
+  .sol-sat { animation: none; }
+  html.sol-ready .sol-panel { transition: none; }
+  .sol-rock, .sol-rock__frame { animation: none; }
+  .sol-rock-dust { display: none; }
+}
+
+/* ---------- Deep Field — the second solar system ---------- */
+.hero--sol[hidden],
+.world[hidden],
+.sol-return[hidden] { display: none !important; }
+
+html:not(.is-world) body[data-planet="sol"] { overflow: hidden; }
+@media (max-width: 940px) {
+  /* The stacked field notes may run past a short viewport; keep them reachable. */
+  html:not(.is-world) body[data-planet="sol"] { overflow-y: auto; }
+}
+html.is-world .rail { visibility: hidden; pointer-events: none; }
+body:has(#solStation[data-open]) .sol-return {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+body:has(#solStation[data-open]) #scene3d { opacity: 0 !important; }
+html.is-world body[data-planet="sol"] { overflow-x: hidden; }
+
+#scene3d {
+  transform-origin: 50% 50%;
+  transition: transform 0.9s var(--ease), filter 0.6s var(--ease), opacity 0.6s var(--ease);
+}
+html.is-world body[data-planet="sol"] #scene3d {
+  z-index: 3;
+  transform: translate(-36vw, 35vh) scale(0.19);
+}
+
+/* The landing corner: a distant preview of the second system. */
+.far-portal {
+  position: fixed;
+  right: var(--gutter);
+  bottom: max(1.5rem, env(safe-area-inset-bottom));
+  z-index: 6;
+  width: clamp(124px, 12vw, 176px);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.far-portal__system {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, var(--panel) 0 28%, color-mix(in srgb, var(--bg) 82%, transparent) 62%);
+  box-shadow: 4px 4px 0 var(--text);
+  transition: transform 0.35s var(--ease), border-color 0.2s var(--ease);
+}
+.far-portal:hover .far-portal__system,
+.far-portal:focus-visible .far-portal__system {
+  transform: scale(1.04);
+  border-color: var(--accent);
+}
+.far-portal__system i { position: absolute; display: block; pointer-events: none; }
+.far-portal__ring {
+  left: 13%;
+  top: 22%;
+  width: 74%;
+  height: 56%;
+  border: 1px dashed color-mix(in srgb, var(--accent) 66%, transparent);
+  border-radius: 50%;
+  transform: rotate(-19deg);
+}
+.far-portal__ring--b {
+  left: 4%;
+  top: 8%;
+  width: 92%;
+  height: 84%;
+  border-style: dotted;
+  opacity: 0.45;
+  transform: rotate(16deg);
+}
+.far-portal__star {
+  left: 50%;
+  top: 50%;
+  width: 24%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 36%, #fffaf0 0 8%, #e3a458 36%, rgba(162, 104, 51, 0.18) 66%, transparent 73%);
+  box-shadow: 0 0 22px rgba(227, 164, 88, 0.55);
+  transform: translate(-50%, -50%);
+}
+.far-portal__planet {
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 55%, transparent);
+}
+.far-portal__planet--a { left: 22%; top: 34%; width: 9%; aspect-ratio: 1; background: var(--p1); }
+.far-portal__planet--b { right: 16%; top: 28%; width: 12%; aspect-ratio: 1; background: var(--p5); }
+.far-portal__planet--c { left: 58%; bottom: 15%; width: 7%; aspect-ratio: 1; background: var(--p8); }
+.far-portal__copy {
+  display: grid;
+  gap: 0.15rem;
+  margin-top: 0.55rem;
+  font-family: var(--f-mono);
+  font-size: 0.54rem;
+  line-height: 1.45;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+.far-portal__copy b { color: var(--accent); font-weight: 700; }
+.far-portal__copy span { color: var(--muted); }
+html.is-world .far-portal { display: none; }
+
+.world { position: relative; z-index: 2; }
+.world-hero {
+  position: relative;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.8rem, 2vh, 1.4rem);
+  padding: clamp(3rem, 7vh, 5rem) var(--gutter);
+  --world-x: 0;
+  --world-y: 0;
+}
+.world-hero::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0.24;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--text) 26%, transparent) 0 1px, transparent 1.4px);
+  background-size: 48px 48px;
+  -webkit-mask-image: radial-gradient(ellipse at 50% 58%, #000 0 32%, transparent 78%);
+  mask-image: radial-gradient(ellipse at 50% 58%, #000 0 32%, transparent 78%);
+}
+.world-hero__copy {
+  position: relative;
+  z-index: 2;
+  width: min(100%, 76rem);
+  text-align: center;
+  translate: calc(var(--world-x) * 5px) calc(var(--world-y) * 4px);
+  transition: translate 0.22s linear;
+}
+.world-kicker {
+  display: inline-flex; align-items: center; gap: 0.5rem; margin: 0 0 0.9rem; padding: 0.3rem 0.65rem;
+  border: 1px solid var(--line-strong); border-radius: 999px; background: color-mix(in srgb, var(--panel) 82%, transparent);
+  box-shadow: 2px 2px 0 color-mix(in srgb, var(--text) 22%, transparent);
+  font: 600 0.52rem/1 var(--f-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted);
+  animation: world-rise 0.7s var(--ease) both;
+}
+.world-kicker__live { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: world-live 2.8s ease-out infinite; }
+.world-kicker__sep { color: var(--line-strong); }
+@keyframes world-live {
+  0%, 58%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 50%, transparent); }
+  74% { box-shadow: 0 0 0 7px transparent; }
+}
+@keyframes world-rise { from { opacity: 0; transform: translateY(16px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes world-station { from { opacity: 0; filter: blur(8px); } to { opacity: 1; filter: none; } }
+.world-axis {
+  position: absolute; top: calc(50% + 6.5rem); z-index: 1; writing-mode: vertical-rl; font: 500 0.52rem/1 var(--f-mono);
+  letter-spacing: 0.3em; text-transform: uppercase; color: var(--dim); opacity: 0.8; pointer-events: none;
+}
+.world-axis--l { left: var(--gutter); transform: translateY(-50%) rotate(180deg); }
+.world-axis--r { right: var(--gutter); transform: translateY(-50%); }
+.world-title:focus,
+.world-title:focus-visible { outline: none; }
+.world-title {
+  margin: 0.3rem 0 0.45rem;
+  font-family: var(--f-display);
+  font-size: clamp(2.8rem, 10.5vw, 8.4rem);
+  font-weight: 700;
+  line-height: 0.8;
+  letter-spacing: -0.055em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-shadow: 0.035em 0.035em 0 color-mix(in srgb, var(--accent) 20%, transparent);
+  animation: world-rise 0.9s var(--ease) both 0.06s;
+}
+.world-lede {
+  max-width: 52ch;
+  margin: 0 auto;
+  font-family: var(--f-mono);
+  font-size: 0.62rem;
+  line-height: 1.7;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  text-transform: uppercase;
+  animation: world-rise 0.8s var(--ease) both 0.14s;
+}
+.world-hero .sol-station {
+  width: min(68vw, 58vh, 620px);
+  margin: 0;
+  translate: calc(var(--world-x) * -9px) calc(var(--world-y) * -7px);
+  transition: translate 0.22s linear;
+  animation: world-station 0.8s var(--ease) both 0.1s;
+}
+
+/* The parked Sol system, bottom-left on the Deep Field. */
+.sol-return {
+  position: fixed;
+  left: var(--gutter);
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  z-index: 7;
+  width: clamp(190px, 17vw, 260px);
+  height: clamp(140px, 12vw, 170px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 0.8rem;
+  border: 1px dashed color-mix(in srgb, var(--line-strong) 80%, transparent);
+  border-radius: 1rem;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.sol-return__orb {
+  display: none;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border: 1px solid color-mix(in srgb, var(--accent) 58%, transparent);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, #fffaf0 0 8%, #e3a458 24%, transparent 34%), radial-gradient(ellipse at 50% 50%, transparent 0 42%, color-mix(in srgb, var(--accent) 44%, transparent) 43% 45%, transparent 46%);
+  box-shadow: inset 0 0 0 5px color-mix(in srgb, var(--bg) 70%, transparent);
+}
+.sol-return__label,
+.sol-return__title {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  padding: 0.32rem 0.5rem;
+  border: 1px solid var(--line-strong);
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  font-family: var(--f-mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+.sol-return__label { color: var(--accent); }
+.sol-return__title { color: var(--text); }
+.sol-return__title i { color: var(--accent); font-style: normal; }
+.sol-return:hover .sol-return__title,
+.sol-return:focus-visible .sol-return__title { border-color: var(--accent); color: var(--accent); }
+
+/* The transit: a warp tunnel, aperture, shock flash, and direction-aware HUD. */
+.jump {
+  --jump-dur: 1.4s;
+  position: fixed; inset: 0; z-index: 500; display: none; pointer-events: none; opacity: 0; overflow: hidden;
+  background: radial-gradient(circle at 50% 50%, #fffaf0 0 2%, #f4d4a0 8%, #b47d4a 26%, #3a2418 58%, #100b08 88%);
+}
+.jump.is-on { display: block; animation: space-jump var(--jump-dur) cubic-bezier(.7,0,.2,1) both; }
+.jump__tunnel {
+  position: absolute; inset: -35%;
+  background: repeating-conic-gradient(from 4deg, transparent 0 3.4deg, rgba(255,250,240,.34) 3.6deg 4.1deg, transparent 4.3deg 8.8deg);
+  -webkit-mask-image: radial-gradient(circle, transparent 0 10%, #000 25%, #000 55%, transparent 78%);
+  mask-image: radial-gradient(circle, transparent 0 10%, #000 25%, #000 55%, transparent 78%);
+  mix-blend-mode: screen; animation: space-tunnel var(--jump-dur) cubic-bezier(.55,0,.25,1) both;
+}
+.jump__stars {
+  position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; border-radius: 50%; background: #fffaf0;
+  box-shadow: 0 0 12px #fffaf0, -34vw -24vh 0 0 #fffaf0, 28vw -33vh 0 1px #f7e2c0, -16vw 32vh 0 0 #fff, 39vw 18vh 0 0 #e3a458, -42vw 8vh 0 1px #fff, 12vw -39vh 0 0 #fff, 22vw 39vh 0 0 #fff, -25vw -36vh 0 1px #f0c990, 44vw -9vh 0 0 #fff, -8vw 44vh 0 0 #fff, 7vw 25vh 0 1px #fffaf0;
+  animation: space-stars var(--jump-dur) cubic-bezier(.55,0,.25,1) both;
+}
+.jump__stars::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 8px #fff, 18vw -12vh 0 0 #fffaf0, -22vw 14vh 0 1px #f7e2c0, 36vw 26vh 0 0 #fff, -38vw -28vh 0 0 #f0c990, 5vw -30vh 0 1px #fff, -6vw 36vh 0 0 #fff, 26vw -6vh 0 0 #e3a458, -30vw -4vh 0 1px #fff, 15vw 18vh 0 0 #fff, -14vw -18vh 0 0 #fff, 40vw -18vh 0 0 #fffaf0; }
+.jump__iris {
+  position: absolute; left: 50%; top: 50%; width: min(42vmin, 440px); aspect-ratio: 1;
+  translate: -50% -50%; border: 1px solid rgba(255,250,240,.75); border-radius: 50%;
+  box-shadow: 0 0 44px rgba(255,250,240,.22), inset 0 0 60px rgba(227,164,88,.24);
+  animation: space-iris var(--jump-dur) cubic-bezier(.55,0,.25,1) both;
+}
+.jump__iris::before, .jump__iris::after {
+  content: ""; position: absolute; inset: -18%; border: 1px solid rgba(255,250,240,.28); border-radius: 50%;
+}
+.jump__iris::after { inset: -42%; border-style: dotted; opacity: .5; }
+.jump::before {
+  content: ""; position: absolute; left: 50%; top: 50%; z-index: 2; width: 140vw; height: 2px;
+  translate: -50% -50%; background: linear-gradient(90deg, transparent, rgba(255,214,160,.95), transparent);
+  box-shadow: 0 0 40px #f4d4a0; mix-blend-mode: screen; animation: space-streak var(--jump-dur) ease-out both;
+}
+.jump::after {
+  content: ""; position: absolute; inset: 0; z-index: 1; background: #fffaf0; opacity: 0;
+  mix-blend-mode: screen; animation: space-flash var(--jump-dur) ease-out both;
+}
+.jump__status, .jump__label, .jump__meter { z-index: 3; }
+.jump__status {
+  position: absolute; left: 50%; top: calc(50% - 4.2rem); translate: -50% 0; white-space: nowrap;
+  padding: .3rem .6rem; border: 1px solid rgba(255,250,240,.24); border-radius: 999px;
+  background: rgba(16,11,8,.62); color: #fffaf0; font: 600 .5rem/1 var(--f-mono); letter-spacing: .24em; text-transform: uppercase;
+  animation: space-hud var(--jump-dur) ease-out both;
+}
+.jump__label {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; padding: .45rem .7rem;
+  border: 1px solid rgba(255,250,240,.28); border-radius: 999px; background: rgba(16,11,8,.58);
+  color: #fffaf0; font-family: var(--f-mono); font-size: clamp(.62rem,1.2vw,.9rem); letter-spacing: .3em;
+  white-space: nowrap; text-transform: uppercase; text-shadow: 0 1px 4px rgba(16,11,8,.7);
+  animation: space-hud var(--jump-dur) ease-out both;
+}
+.jump__meter {
+  position: absolute; left: 50%; top: calc(50% + 3.2rem); translate: -50% 0; width: min(18rem,50vw);
+  height: 2px; background: rgba(16,11,8,.62); box-shadow: 0 0 0 1px rgba(255,250,240,.18); overflow: hidden;
+}
+.jump__meter i { display: block; width: 100%; height: 100%; background: #f4d4a0; transform-origin: 0 50%; animation: space-meter var(--jump-dur) linear both; }
+.jump.is-return .jump__tunnel { animation-name: space-tunnel-back; }
+.jump.is-return .jump__stars { animation-name: space-stars-back; }
+.jump.is-return .jump__iris { animation-name: space-iris-back; }
+.jump.is-return .jump__meter i { transform-origin: 100% 50%; animation-name: space-meter-back; }
+@keyframes space-jump { 0%{opacity:0} 10%,70%{opacity:1} 100%{opacity:0} }
+@keyframes space-tunnel { 0%{transform:scale(.22) rotate(0);opacity:0} 16%{opacity:.85} 62%{opacity:.75} 100%{transform:scale(2.5) rotate(42deg);opacity:0} }
+@keyframes space-stars { 0%{transform:scale(.08);opacity:0} 12%{opacity:.8} 68%{opacity:1} 100%{transform:scale(5.5);opacity:0} }
+@keyframes space-iris { 0%{transform:scale(.08);opacity:0} 16%{opacity:1} 62%{opacity:.85} 100%{transform:scale(2.9);opacity:0} }
+@keyframes space-flash { 0%,26%{opacity:0} 38%{opacity:.9} 52%,100%{opacity:0} }
+@keyframes space-streak { 0%,26%{opacity:0;transform:scaleX(.1)} 38%{opacity:.9;transform:scaleX(1)} 54%,100%{opacity:0;transform:scaleX(1)} }
+@keyframes space-hud { 0%,10%{opacity:0;transform:translateY(8px)} 22%,68%{opacity:1;transform:none} 100%{opacity:0;transform:translateY(-5px)} }
+@keyframes space-meter { 0%{transform:scaleX(0)} 100%{transform:scaleX(1)} }
+@keyframes space-tunnel-back { 0%{transform:scale(2.6) rotate(30deg);opacity:0} 18%{opacity:.85} 100%{transform:scale(.18) rotate(-50deg);opacity:0} }
+@keyframes space-stars-back { 0%{transform:scale(5.2);opacity:0} 14%{opacity:.8} 100%{transform:scale(.1);opacity:0} }
+@keyframes space-iris-back { 0%{transform:scale(2.7);opacity:0} 18%{opacity:1} 100%{transform:scale(.06);opacity:0} }
+@keyframes space-meter-back { 0%{transform:scaleX(1)} 100%{transform:scaleX(0)} }
+html.is-jumping .far-portal,
+html.is-jumping .sol-return { pointer-events: none; }
+html.is-jumping .hero--sol,
+html.is-jumping .world { pointer-events: none; }
+
+@media (max-width: 940px) {
+  html.is-world body[data-planet="sol"] #scene3d { transform: translate(-34vw, 34vh) scale(0.26); }
+  .world-hero { padding-top: clamp(3rem, 7vh, 4.5rem); }
+  .world-axis { display: none; }
+  .world-hero::before { opacity: 0.15; }
+  .world-hero .sol-station {
+    width: min(80vw, 48vh, 430px);
+  }
+  .sol-return {
+    width: clamp(170px, 25vw, 220px);
+    height: clamp(140px, 22vw, 180px);
+  }
+}
+@media (max-width: 560px) {
+  html.is-world body[data-planet="sol"] #scene3d { transform: translate(-28vw, 30vh) scale(0.4); }
+  .far-portal { width: clamp(112px, 30vw, 140px); }
+  .far-portal__copy { font-size: 0.48rem; }
+  .world-hero .sol-station { width: min(84vw, 44vh, 350px); }
+  .world-lede { font-size: 0.56rem; }
+  .sol-return {
+    left: calc(var(--gutter) + 0.5rem);
+    width: 160px;
+    height: 132px;
+  }
+  .sol-return__title { font-size: 0.48rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jump { display: none !important; }
+  html.is-world body[data-planet="sol"] #scene3d { transition: none; }
+  .world-hero__copy, .world-hero .sol-station { translate: none; }
+  .sol-comet { display: none; }
+}
+
+/* Once the reader leaves the second system's hero, the big corner system
+   becomes a compact return control so content never sits under it. */
+html.is-world-scrolled #scene3d { opacity: 0 !important; }
+html.is-world-scrolled .sol-return {
+  width: auto;
+  height: 44px;
+  min-height: 44px;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.72rem 0.3rem 0.35rem;
+  border-style: solid;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  box-shadow: 3px 3px 0 var(--text);
+}
+html.is-world-scrolled .sol-return__orb { display: block; }
+html.is-world-scrolled .sol-return__label { display: none; }
+html.is-world-scrolled .sol-return__title {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 0.52rem;
+}

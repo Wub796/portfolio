@@ -154,7 +154,7 @@ try {
   await send('Page.enable'); await send('Runtime.enable'); await send('DOM.enable'); await send('Accessibility.enable');
   await send('Page.bringToFront');
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
-  await send('Page.navigate', { url: base + '/index.html?a11y=' + Date.now() });
+  await send('Page.navigate', { url: base + '/index.html?world=1&a11y=' + Date.now() });
   await wait(`document.readyState==='complete' && !!document.getElementById('airbrakeCanvas')`);
 
   /* ---------- 1. The tree a screen reader receives ---------- */
@@ -186,6 +186,11 @@ try {
     { abStatusAx, simStatusAx });
 
   /* ---------- 2. The announcements fire on real interaction ---------- */
+  /* Let the instant scroll settle before the first pointer click: Lenis can
+     still be animating when the click is dispatched otherwise, and the click
+     then lands on the scrolling page instead of the button. */
+  await ev(`document.getElementById('simGustBtn').scrollIntoView({behavior:'instant',block:'center'})`);
+  await sleep(700);
   await click('#simGustBtn');
   await sleep(250);
   const armedText = await ev(`document.getElementById('abStatus').textContent`);
@@ -244,7 +249,7 @@ try {
   /* ---------- 5. Phone-sized, driven by real touch ---------- */
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 3, mobile: true, screenWidth: 390, screenHeight: 844 });
   await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
-  await send('Page.navigate', { url: base + '/index.html?touch=' + Date.now() });
+  await send('Page.navigate', { url: base + '/index.html?world=1&touch=' + Date.now() });
   await wait(`document.readyState==='complete' && !!document.getElementById('airbrakeCanvas')`);
   await sleep(600);
   await settleReveals();
@@ -294,7 +299,10 @@ try {
     tappedState.pressed !== tapNow.pressed && /wind shear/i.test(tappedState.status), { before: tapNow, after: tappedState });
   await shot('touch-airbrake');
 
-  await tap('.hero__pill[data-open-cmd]');
+  await tap('[data-sol-open="links"]');
+  await wait(`document.getElementById('solInfo').classList.contains('is-open')`);
+  await sleep(400);
+  await tap('.sol-link[data-open-cmd]');
   await wait(`document.getElementById('bwCmdModal').classList.contains('is-open')`, 60);
   const phonePalette = await ev(`(()=>{const m=document.getElementById('bwCmdModal');const items=[...m.querySelectorAll('.bw-cmd__item')];const r=items[0].getBoundingClientRect();return {open:m.classList.contains('is-open'),items:items.length,firstHeight:Math.round(r.height),scrollable:m.querySelector('.bw-cmd__list').scrollHeight>m.querySelector('.bw-cmd__list').clientHeight}})()`);
   check('The palette opens from a tap and stays usable at phone width',

@@ -1,6 +1,6 @@
 {
-  "at": "2026-10-16T02:42:48.387Z",
-  "environment": "Headless Chrome, desktop 1440x1000 + phone 390x844@3x with real touch input, port 9227",
+  "at": "2026-11-29T19:34:34.683Z",
+  "environment": "Headless Chrome, desktop 1440x1000 + phone 390x844@3x with real touch input, port 9229",
   "checks": [
     {
       "name": "Both sim panels are exposed as named groups",
@@ -81,17 +81,17 @@
     {
       "name": "Requesting a shear is announced in words, not just drawn",
       "pass": true,
-      "detail": "Wind shear queued. It applies 2.4 seconds into the next flight, while the brake can still trim the apogee."
+      "detail": "Wind shear injected mid-flight: 32 mile per hour shear reducing effective drag. The airbrakes are trimming the apogee."
     },
     {
       "name": "Clearing a shear is announced",
       "pass": true,
-      "detail": "Queued wind shear cancelled. The next flight flies in calm air."
+      "detail": "Wind shear cleared. Calm air for the rest of this flight."
     },
     {
       "name": "A completed flight announces its apogee and whether it held the band",
       "pass": true,
-      "detail": "Flight complete. Apogee 815 feet, inside the 800 to 820 foot target band."
+      "detail": "Flight complete. Apogee 816 feet, inside the 800 to 820 foot target band."
     },
     {
       "name": "Injecting the thruster fault is announced with the response to it",
@@ -197,7 +197,7 @@
       "detail": {
         "open": true,
         "items": 13,
-        "firstHeight": 120,
+        "firstHeight": 122,
         "scrollable": true
       }
     },
@@ -228,7 +228,7 @@
         "pressed": "false"
       }
     },
-    "flightReport": "Flight complete. Apogee 815 feet, inside the 800 to 820 foot target band.",
+    "flightReport": "Flight complete. Apogee 816 feet, inside the 800 to 820 foot target band.",
     "phone": {
       "overflow": 0,
       "canvas": {

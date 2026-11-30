@@ -31,8 +31,8 @@
     "movingPointerClick": true,
     "modalScrollLocked": true,
     "groundScroll": {
-      "y": 650,
-      "opacity": "0.153333",
+      "y": 576,
+      "opacity": "0",
       "open": false
     },
     "bottomDeck": {
