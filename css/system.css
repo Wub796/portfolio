@@ -41,6 +41,12 @@ body[data-planet="sol"] {
   z-index: 0;
 }
 html.sol-motion .sol-field { display: block; }
+/* Keep the transparent scene out of the way until its first frame exists,
+   then let the existing opacity transition carry the sky in. */
+html:not(.scene-ready) body[data-planet="sol"] #scene3d { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  html:not(.scene-ready) body[data-planet="sol"] #scene3d { opacity: 1; }
+}
 /* On Sol the WebGL system sits between the particle name and the readable
    chrome: planets cross the name, while facts and satellites stay on top. */
 body[data-planet="sol"] #scene3d { z-index: 1; }
@@ -70,6 +76,22 @@ body[data-planet="sol"] main#top > :not(.hero--sol) { position: relative; z-inde
   white-space: nowrap;
 }
 .sol-name span { display: inline; }
+/* The particle canvas replaces this heading. Hide the static fallback from
+   the first paint on desktop motion pages so it never flashes solid ahead of
+   the field; no-JS, reduced motion, and phones keep the real heading. */
+@media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
+  html.sol-boot .sol-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+}
 /* ---------- asteroid field notes ---------- */
 .sol-rocks {
   position: absolute;

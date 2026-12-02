@@ -4853,11 +4853,18 @@
         return m;
       }).catch(function () {
         solLoading = null;
+        document.documentElement.classList.remove("sol-boot");
         return null;
       });
     }
     solLoading.then(function (m) {
-      if (m && typeof m.init === "function") m.init();
+      if (!m || typeof m.init !== "function") return;
+      try {
+        m.init();
+      } catch (error) {
+        document.documentElement.classList.remove("sol-boot");
+        console.warn("Sol landing disabled:", error);
+      }
     });
   }
   document.addEventListener("bw:page-leave", function () {

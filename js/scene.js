@@ -968,6 +968,7 @@ try {
   window.__sceneVis = Object.keys(bodies);
   publishOrbitAnchor(performance.now());
   renderer.render(scene, camera);
+  document.documentElement.classList.add("scene-ready");
 
   if (!reduced) {
     loop();

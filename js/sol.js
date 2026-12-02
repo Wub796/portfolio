@@ -177,10 +177,11 @@ function initRail(cleanups) {
 function initField(stage, cleanups) {
   const canvas = stage.querySelector("#solField");
   const heading = stage.querySelector(".sol-name");
-  if (!canvas || !heading) return;
-
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
+  const ctx = canvas && canvas.getContext("2d");
+  if (!canvas || !heading || !ctx) {
+    document.documentElement.classList.remove("sol-boot");
+    return;
+  }
 
   const palette = getComputedStyle(document.body);
   const colors = [
@@ -658,7 +659,7 @@ function initField(stage, cleanups) {
 
   cleanups.push(() => {
     destroyed = true;
-    document.documentElement.classList.remove("sol-intro");
+    document.documentElement.classList.remove("sol-intro", "sol-boot");
     stop();
     clearTimeout(rebuildTimer);
     clearInterval(warpTimer);
@@ -689,17 +690,21 @@ function initField(stage, cleanups) {
     if (next) draw(next);
   }, 240);
 
-  loadFonts().then(() => {
+  function startField() {
     if (destroyed) return;
-    build();
-    document.documentElement.classList.add("sol-motion");
-    start();
-  }).catch(() => {
-    if (destroyed) return;
-    build();
-    document.documentElement.classList.add("sol-motion");
-    start();
-  });
+    try {
+      build();
+      document.documentElement.classList.add("sol-motion");
+      start();
+    } catch (error) {
+      document.documentElement.classList.remove("sol-motion", "sol-intro");
+      console.warn("Sol name field disabled:", error);
+    } finally {
+      document.documentElement.classList.remove("sol-boot");
+    }
+  }
+
+  loadFonts().then(startField, startField);
 }
 
 function forcedBodies() {
@@ -1060,6 +1065,8 @@ export function init() {
   const stage = document.getElementById("solStage");
   if (!stage || document.body.dataset.planet !== "sol") return;
   destroy();
+  const useField = !motionQuery.matches && !compactQuery.matches;
+  document.documentElement.classList.toggle("sol-boot", useField);
   document.documentElement.classList.add("sol-ready");
   const cleanups = [];
   const station = document.getElementById("solStation");
@@ -1073,7 +1080,7 @@ export function init() {
 
   /* Phones and small tablets keep the real heading and skip the particle
      field entirely, so the name is never the scene's hostage. */
-  if (motionQuery.matches || compactQuery.matches) {
+  if (!useField) {
     document.documentElement.classList.remove("sol-motion");
     return;
   }
@@ -1081,7 +1088,7 @@ export function init() {
   try {
     initField(document.querySelector(".hero--sol") || stage, cleanups);
   } catch (error) {
-    document.documentElement.classList.remove("sol-motion");
+    document.documentElement.classList.remove("sol-motion", "sol-boot");
     console.warn("Sol name field disabled:", error);
   }
 }
@@ -1098,14 +1105,14 @@ export function destroy() {
   const jump = document.getElementById("spaceJump");
   if (jump) jump.classList.remove("is-on", "is-return");
   if (!active) {
-    document.documentElement.classList.remove("sol-ready", "sol-motion");
+    document.documentElement.classList.remove("sol-ready", "sol-motion", "sol-boot");
     return;
   }
   active.cleanups.forEach((fn) => {
     try { fn(); } catch (_) {}
   });
   active = null;
-  document.documentElement.classList.remove("sol-ready", "sol-motion");
+  document.documentElement.classList.remove("sol-ready", "sol-motion", "sol-boot");
 }
 
 motionQuery.addEventListener("change", () => {
