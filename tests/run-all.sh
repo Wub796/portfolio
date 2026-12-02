@@ -32,6 +32,7 @@ run "orbit interactions"               node tests/orbit-interactions.mjs
 run "orbit fallbacks (mobile, reduced)" node tests/orbit-fallbacks.mjs
 run "orbit arrival (software WebGL)"   env ORBIT_CHROME_PORT=9228 node tests/orbit-arrival.mjs
 run "sol hero (field, station, planets)" env SOL_CHROME_PORT=9228 node tests/sol-check.mjs
+run "sol cold load (field, no-JS, reduced)" node tests/sol-cold-load.mjs
 run "motion refinements"               node tests/motion-refinements.mjs
 run "animation probe (compositor)"     node tests/anim-probe.mjs
 run "portfolio checks (widgets)"       node tests/portfolio-check.mjs
