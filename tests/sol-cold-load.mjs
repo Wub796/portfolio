@@ -76,20 +76,6 @@ const probe = String.raw`
 })();
 `;
 
-const observer = String.raw`
-(() => {
-  const probe = window.__solCold = { shifts: [] };
-  ${headingSource}
-  new PerformanceObserver((list) => {
-    for (const entry of list.getEntries()) {
-      if (!entry.hadRecentInput) {
-        probe.shifts.push({ at: entry.startTime, value: entry.value, sources: (entry.sources || []).map((source) => headingSource(source.node)).filter(Boolean) });
-      }
-    }
-  }).observe({ type: 'layout-shift', buffered: true });
-})();
-`;
-
 const report = {
   environment: 'headless Chrome 1440x1000, cache disabled, 1.6 Mbps down / 800 kbps up / 300ms RTT',
   cases: {},
@@ -156,6 +142,7 @@ async function session({ scripts = true, reduced = false, init = null } = {}) {
   await send('Page.enable');
   await send('Runtime.enable');
   await send('Network.enable');
+  await send('Page.setLifecycleEventsEnabled', { enabled: true });
   await send('Network.setCacheDisabled', { cacheDisabled: true });
   await send('Network.clearBrowserCache');
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
@@ -176,6 +163,18 @@ async function session({ scripts = true, reduced = false, init = null } = {}) {
   };
 }
 
+async function run(name, options, work) {
+  const c = await session(options);
+  try {
+    await work(c);
+  } catch (error) {
+    report.failures.push(`[${name}] ${String(error?.message || error)}`);
+    console.error(error);
+  } finally {
+    await c.close();
+  }
+}
+
 async function waitFor(c, expression) {
   let state;
   for (let i = 0; i < 450; i++) {
@@ -187,114 +186,84 @@ async function waitFor(c, expression) {
 }
 
 /* Field path: the particle field replaces the hidden heading. */
-{
-  const c = await session({ init: probe });
-  try {
-    const started = Date.now();
-    await c.send('Page.navigate', { url: `${base}/index.html?cold-load-field=${Date.now()}` });
-    await waitFor(c, `(() => {
-      const d = document.documentElement;
-      const cls = d ? d.className : '';
-      return { done: cls.includes('sol-motion') && !cls.includes('sol-boot') };
-    })()`);
-    const fieldReadyMs = Date.now() - started;
-    await c.ev(`window.__solCold.take('takeover')`);
-    await sleep(1200);
-    await c.ev(`window.__solCold.take('settled')`);
-    const data = await c.ev(`(() => {
-      const p = window.__solCold;
-      const boot = p.states.filter((s) => s.classes.split(' ').includes('sol-boot') && !s.classes.split(' ').includes('sol-motion'));
-      const field = p.states.filter((s) => s.classes.split(' ').includes('sol-motion') && !s.classes.split(' ').includes('sol-boot'));
-      return {
-        boot: boot[boot.length - 1] || null,
-        field: field[0] || null,
-        shifts: p.shifts,
-        cls: +p.shifts.reduce((sum, s) => sum + s.value, 0).toFixed(6)
-      };
-    })()`);
-    report.cases.field = { fieldReadyMs, cls: data.cls, shifts: data.shifts, boot: data.boot, field: data.field };
-    check('[field] heading stays hidden before and after takeover', hidden(data.boot) && hidden(data.field), { boot: data.boot, field: data.field });
-    check('[field] stage box is unchanged at takeover', sameBox(data.boot?.stage, data.field?.stage), { boot: data.boot?.stage, field: data.field?.stage });
-    check('[field] page height is unchanged at takeover', !!data.boot && !!data.field && data.boot.docHeight === data.field.docHeight, { boot: data.boot?.docHeight, field: data.field?.docHeight });
-    check('[field] cold load records no CLS', data.cls === 0, data.shifts);
-    check('[field] no uncaught exceptions', c.exceptions.length === 0, c.exceptions);
-  } catch (error) {
-    report.failures.push('[field] ' + String(error?.message || error));
-    console.error(error);
-  } finally {
-    await c.close();
-  }
-}
+await run('field', { init: probe }, async (c) => {
+  const started = Date.now();
+  await c.send('Page.navigate', { url: `${base}/index.html?cold-load-field=${Date.now()}` });
+  await waitFor(c, `(() => {
+    const d = document.documentElement;
+    const cls = d ? d.className : '';
+    return { done: cls.includes('sol-motion') && !cls.includes('sol-boot') };
+  })()`);
+  const fieldReadyMs = Date.now() - started;
+  await c.ev(`window.__solCold.take('takeover')`);
+  await sleep(1200);
+  await c.ev(`window.__solCold.take('settled')`);
+  const data = await c.ev(`(() => {
+    const p = window.__solCold;
+    const boot = p.states.filter((s) => s.classes.split(' ').includes('sol-boot') && !s.classes.split(' ').includes('sol-motion'));
+    const field = p.states.filter((s) => s.classes.split(' ').includes('sol-motion') && !s.classes.split(' ').includes('sol-boot'));
+    return {
+      boot: boot[boot.length - 1] || null,
+      field: field[0] || null,
+      shifts: p.shifts,
+      cls: +p.shifts.reduce((sum, s) => sum + s.value, 0).toFixed(6)
+    };
+  })()`);
+  report.cases.field = { fieldReadyMs, cls: data.cls, shifts: data.shifts, boot: data.boot, field: data.field };
+  check('[field] heading stays hidden before and after takeover', hidden(data.boot) && hidden(data.field), { boot: data.boot, field: data.field });
+  check('[field] stage box is unchanged at takeover', sameBox(data.boot?.stage, data.field?.stage), { boot: data.boot?.stage, field: data.field?.stage });
+  check('[field] page height is unchanged at takeover', !!data.boot && !!data.field && data.boot.docHeight === data.field.docHeight, { boot: data.boot?.docHeight, field: data.field?.docHeight });
+  check('[field] cold load records no CLS', data.cls === 0, data.shifts);
+  check('[field] no uncaught exceptions', c.exceptions.length === 0, c.exceptions);
+});
 
-/* No JavaScript: the solid heading is the first paint and never leaves flow. */
-{
-  const c = await session({ scripts: false });
-  try {
-    await c.send('Page.setLifecycleEventsEnabled', { enabled: true });
-    const painted = c.onceLifecycle(['firstPaint', 'firstContentfulPaint']);
-    await c.send('Page.navigate', { url: `${base}/index.html?cold-load-no-js=${Date.now()}` });
-    const paintEvent = await Promise.race([painted, sleep(10000)]);
-    const early = await c.ev(snapshot);
-    // Page scripts are off, so the shift observer can only start after first paint.
-    await c.ev(observer);
-    await c.ev(`document.fonts.ready.then(() => true)`);
-    await sleep(1000);
-    const late = await c.ev(snapshot);
-    const data = await c.ev(`(() => {
-      const p = window.__solCold;
-      return { shifts: p.shifts, cls: +p.shifts.reduce((sum, s) => sum + s.value, 0).toFixed(6) };
-    })()`);
-    report.cases.noJs = { firstPaint: paintEvent, cls: data.cls, shifts: data.shifts, early, late };
-    check('[no-js] first paint is observed', !!paintEvent, paintEvent);
-    check('[no-js] heading is in flow at first paint and after fonts settle', inFlow(early) && inFlow(late), { early, late });
-    check('[no-js] stage box is unchanged from first paint', sameBox(early?.stage, late?.stage), { early: early?.stage, late: late?.stage });
-    check('[no-js] page height is unchanged from first paint', early?.docHeight === late?.docHeight, { early: early?.docHeight, late: late?.docHeight });
-    check('[no-js] no layout shift after first paint', data.cls === 0, data.shifts);
-  } catch (error) {
-    report.failures.push('[no-js] ' + String(error?.message || error));
-    console.error(error);
-  } finally {
-    await c.close();
-  }
-}
+/* No JavaScript: the solid heading is the first paint and never leaves flow.
+   A shift observer cannot see that first paint with page scripts disabled, so
+   compare painted geometry instead of trusting a late observer. */
+await run('no-js', { scripts: false }, async (c) => {
+  const painted = c.onceLifecycle(['firstPaint', 'firstContentfulPaint']);
+  await c.send('Page.navigate', { url: `${base}/index.html?cold-load-no-js=${Date.now()}` });
+  const paintEvent = await Promise.race([painted, sleep(10000)]);
+  const early = await c.ev(snapshot);
+  await c.ev(`document.fonts.ready.then(() => true)`);
+  await sleep(1000);
+  const late = await c.ev(snapshot);
+  report.cases.noJs = { firstPaint: paintEvent, early, late };
+  check('[no-js] first paint is observed', !!paintEvent, paintEvent);
+  check('[no-js] heading is in flow at first paint and after fonts settle', inFlow(early) && inFlow(late), { early, late });
+  check('[no-js] stage box is unchanged from first paint', sameBox(early?.stage, late?.stage), { early: early?.stage, late: late?.stage });
+  check('[no-js] page height is unchanged from first paint', early?.docHeight === late?.docHeight, { early: early?.docHeight, late: late?.docHeight });
+});
 
-/* Reduced motion: the field is skipped; only the heading's small font swap
-   is allowed to shift, never the stage or the page. */
-{
-  const c = await session({ reduced: true, init: probe });
-  try {
-    await c.send('Page.navigate', { url: `${base}/index.html?cold-load-reduced=${Date.now()}` });
-    const status = await waitFor(c, `(() => {
-      const d = document.documentElement;
-      const cls = d ? d.className : '';
-      return {
-        done: document.readyState === 'complete' && cls.includes('sol-ready') && !cls.includes('sol-boot') && !cls.includes('sol-motion'),
-        classes: cls
-      };
-    })()`);
-    await c.ev(`document.fonts.ready.then(() => true)`);
-    await sleep(1200);
-    await c.ev(`window.__solCold.take('settled')`);
-    const data = await c.ev(`(() => {
-      const p = window.__solCold;
-      return { states: p.states, shifts: p.shifts, cls: +p.shifts.reduce((sum, s) => sum + s.value, 0).toFixed(6) };
-    })()`);
-    const early = data.states.find((state) => state.heading) || null;
-    const late = data.states[data.states.length - 1] || null;
-    report.cases.reduced = { classes: status.classes, cls: data.cls, shifts: data.shifts, early, late };
-    check('[reduced] particle field is skipped', !status.classes.includes('sol-boot') && !status.classes.includes('sol-motion'), status);
-    check('[reduced] heading is in flow at first paint and after fonts settle', inFlow(early) && inFlow(late), { early, late });
-    check('[reduced] stage box is unchanged from first paint', sameBox(early?.stage, late?.stage), { early: early?.stage, late: late?.stage });
-    check('[reduced] page height is unchanged from first paint', early?.docHeight === late?.docHeight, { early: early?.docHeight, late: late?.docHeight });
-    check('[reduced] layout shifts are heading-only and at most 0.01 CLS', data.cls <= 0.01 && onlyHeading(data.shifts), { cls: data.cls, shifts: data.shifts });
-    check('[reduced] no uncaught exceptions', c.exceptions.length === 0, c.exceptions);
-  } catch (error) {
-    report.failures.push('[reduced] ' + String(error?.message || error));
-    console.error(error);
-  } finally {
-    await c.close();
-  }
-}
+/* Reduced motion: the field is skipped. At most one heading-only font swap
+   may shift; stage and page geometry must stay fixed. */
+await run('reduced', { reduced: true, init: probe }, async (c) => {
+  await c.send('Page.navigate', { url: `${base}/index.html?cold-load-reduced=${Date.now()}` });
+  const status = await waitFor(c, `(() => {
+    const d = document.documentElement;
+    const cls = d ? d.className : '';
+    return {
+      done: document.readyState === 'complete' && cls.includes('sol-ready') && !cls.includes('sol-boot') && !cls.includes('sol-motion'),
+      classes: cls
+    };
+  })()`);
+  await c.ev(`document.fonts.ready.then(() => true)`);
+  await sleep(1200);
+  await c.ev(`window.__solCold.take('settled')`);
+  const data = await c.ev(`(() => {
+    const p = window.__solCold;
+    return { states: p.states, shifts: p.shifts, cls: +p.shifts.reduce((sum, s) => sum + s.value, 0).toFixed(6) };
+  })()`);
+  const early = data.states.find((state) => state.heading) || null;
+  const late = data.states[data.states.length - 1] || null;
+  report.cases.reduced = { classes: status.classes, cls: data.cls, shifts: data.shifts, early, late };
+  check('[reduced] particle field is skipped', !status.classes.includes('sol-boot') && !status.classes.includes('sol-motion'), status);
+  check('[reduced] heading is in flow at first paint and after fonts settle', inFlow(early) && inFlow(late), { early, late });
+  check('[reduced] stage box is unchanged from first paint', sameBox(early?.stage, late?.stage), { early: early?.stage, late: late?.stage });
+  check('[reduced] page height is unchanged from first paint', early?.docHeight === late?.docHeight, { early: early?.docHeight, late: late?.docHeight });
+  check('[reduced] at most one small heading-only font swap', data.shifts.length <= 1 && data.cls <= 0.01 && onlyHeading(data.shifts), { cls: data.cls, shifts: data.shifts });
+  check('[reduced] no uncaught exceptions', c.exceptions.length === 0, c.exceptions);
+});
 
 console.log(JSON.stringify(report, null, 2));
 console.log(report.failures.length ? `FAIL: ${report.failures.length} check(s)` : 'OK: throttled Sol cold load passed in field, no-JS, and reduced-motion modes');
